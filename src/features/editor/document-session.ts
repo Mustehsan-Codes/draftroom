@@ -3,7 +3,9 @@ import * as Y from 'yjs';
 import { api, ApiFailure, messageOf } from '@/lib/api';
 import { fromBase64, toBase64 } from '@/lib/base64';
 import type { OpenTab, SyncResult } from '@/shared/contracts';
+import { TEXT_FIELD } from '@/shared/editor-schema';
 import { can, type Role } from '@/shared/policy';
+import { keepTextSlots } from '@/shared/text-slots';
 
 const QUIET_MS = 200;
 const LONGEST_WAIT_MS = 500;
@@ -98,6 +100,7 @@ export class DocumentSession {
     this.state = { save: 'saved', savedAt, problem: null, live: 'connecting', role, people: [], refused: false };
     Y.applyUpdate(this.doc, update, REMOTE);
     this.doc.on('update', this.queueEdit);
+    keepTextSlots(this.doc.getXmlFragment(TEXT_FIELD));
     this.awareness.on('change', (_change: unknown, origin: unknown) => {
       if (origin === 'local') this.queuePresence();
     });

@@ -23,16 +23,18 @@ test('two people on different servers type at once and end with the same text', 
 
   await text(tom).click();
   await tom.keyboard.press('Control+End');
+  const line = 'one two three four five six seven eight nine ten';
   await Promise.all([
-    nadia.keyboard.type('one two three four five six seven eight nine ten', { delay: 25 }),
-    tom.keyboard.type('ONE TWO THREE FOUR FIVE SIX SEVEN EIGHT NINE TEN', { delay: 25 }),
+    nadia.keyboard.type(line, { delay: 25 }),
+    tom.keyboard.type(line.toUpperCase(), { delay: 25 }),
   ]);
   await saved(nadia);
   await saved(tom);
   await expect.poll(async () => (await words(nadia)) === (await words(tom))).toBe(true);
-  // Letters from both may be mixed, but none may be missing.
-  const letters = (value: string) => value.replace(/[^a-zA-Z]/g, '').length;
-  expect(letters(await words(nadia))).toBe(letters('Nadia starts.') + 2 * letters('one two three four five six seven eight nine ten'));
+  // Their letters may be mixed, but each person's are all there, once, in the order they typed them.
+  const mixed = (await words(nadia)).split('\n').at(-1) ?? '';
+  expect(mixed.replace(/[^a-z]/g, '')).toBe(line.replaceAll(' ', ''));
+  expect(mixed.replace(/[^A-Z]/g, '')).toBe(line.replaceAll(' ', '').toUpperCase());
   await expect(nadia.locator('.collaboration-carets__label')).toHaveText('Tom Becker');
 
   await nadia.reload();

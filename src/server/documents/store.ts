@@ -3,6 +3,7 @@ import { prosemirrorJSONToYDoc, yDocToProsemirrorJSON } from '@tiptap/y-tiptap';
 import { and, asc, eq, gt, isNull, lte, max, sql } from 'drizzle-orm';
 import * as Y from 'yjs';
 import { documentSchema, EMPTY_DOCUMENT, plainTextOf, TEXT_FIELD } from '@/shared/editor-schema';
+import { addTextSlots } from '@/shared/text-slots';
 import type { Database } from '../db/client';
 import { documentUpdates, documentVersions, documents } from '../db/schema';
 import { notFound } from '../http/errors';
@@ -21,7 +22,12 @@ const CHECKPOINT_AFTER_MS = 10 * 60 * 1000;
 
 type VersionKind = (typeof documentVersions.$inferInsert)['kind'];
 
-export const contentToYDoc = (content: JSONContent): Y.Doc => prosemirrorJSONToYDoc(documentSchema, content, TEXT_FIELD);
+export function contentToYDoc(content: JSONContent): Y.Doc {
+  const doc = prosemirrorJSONToYDoc(documentSchema, content, TEXT_FIELD);
+  addTextSlots(doc.getXmlFragment(TEXT_FIELD));
+  return doc;
+}
+
 export const yDocToContent = (doc: Y.Doc): JSONContent => yDocToProsemirrorJSON(doc, TEXT_FIELD) as JSONContent;
 
 export async function createDocument(
@@ -146,7 +152,10 @@ export async function editOnServer(
   await lock(tx, documentId);
   const { doc } = await loadDocument(tx, documentId);
   const before = Y.encodeStateVector(doc);
-  doc.transact(() => change(doc));
+  doc.transact(() => {
+    change(doc);
+    addTextSlots(doc.getXmlFragment(TEXT_FIELD));
+  });
   return appendUpdate(tx, documentId, authorId, Y.encodeStateAsUpdate(doc, before));
 }
 

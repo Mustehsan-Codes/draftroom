@@ -48,7 +48,8 @@ test('write, format, reload, share: the reviewer’s first five minutes', async 
   await tom.keyboard.press('End');
   await tom.keyboard.type(', agreed');
   await saved(tom);
-  await expect(text(page).locator('ul li')).toHaveText('First point, agreed');
+  await expect(text(page).locator('ul li')).toContainText('First point, agreed');
+  await expect(page.getByLabel('Tom Becker is here')).toBeVisible();
 });
 
 test('import a Word file, then export it as Markdown and PDF', async ({ browser }) => {
