@@ -25,13 +25,17 @@ test('every formatting control changes the text', async ({ browser }) => {
   await expect(editor.locator('s')).toHaveText('Plain words');
   await choose(page, 'More formatting', 'Clear formatting');
   await expect(editor.locator('strong, em, u, s')).toHaveCount(0);
+  // Changes less than half a second apart are undone together. After a pause, this one stands alone.
+  await page.waitForTimeout(700);
   await choose(page, 'More formatting', 'Code');
   await expect(editor.locator('p code')).toHaveText('Plain words');
   await press(page, 'Undo');
   await expect(editor.locator('code')).toHaveCount(0);
+  await expect(editor).toHaveText('Plain words');
   await press(page, 'Redo');
-  await expect(editor.locator('code')).toHaveCount(1);
-  await press(page, 'Undo');
+  await expect(editor.locator('code')).toHaveText('Plain words');
+  await choose(page, 'More formatting', 'Clear formatting');
+  await expect(editor.locator('code')).toHaveCount(0);
 
   for (const [name, tag] of [['Bulleted list', 'ul > li'], ['Numbered list', 'ol > li'], ['Quote', 'blockquote']] as const) {
     await press(page, name);
@@ -82,7 +86,8 @@ test('a file dropped on the import dialog becomes a document', async ({ browser 
   await expect(text(page).locator('strong')).toHaveText('bold');
 });
 
-test('a copied link opens only for people with access', async ({ browser }) => {
+test('a copied link opens only for people with access', async ({ browser, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Only Chrome lets a test read the clipboard.');
   const page = await openAs(browser, 'nadia');
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
   const id = await createDocument(page, `Link ${Date.now()}`, { grace: 'viewer' });

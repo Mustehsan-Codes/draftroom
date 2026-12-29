@@ -6,9 +6,18 @@ import { defineConfig, devices } from '@playwright/test';
  * prove that people on different servers see each other's changes.
  *
  * With E2E_URL set, the same tests run against that deployed copy instead.
+ * With E2E_BROWSER=webkit (Safari's engine) or E2E_BROWSER=firefox, they run in that browser instead of Chrome's.
  */
 const DEPLOYED = process.env.E2E_URL;
 const DATABASE_URL = process.env.E2E_DATABASE_URL ?? 'postgres://draftroom@127.0.0.1:5433/draftroom_e2e';
+const DEVICES = {
+  chromium: { desktop: 'Desktop Chrome', phone: 'Pixel 7' },
+  webkit: { desktop: 'Desktop Safari', phone: 'iPhone 15' },
+  // Playwright can't imitate a phone in Firefox.
+  firefox: { desktop: 'Desktop Firefox', phone: null },
+};
+const { desktop, phone } = DEVICES[(process.env.E2E_BROWSER ?? 'chromium') as keyof typeof DEVICES];
+
 export const SERVERS: readonly [string, string] = DEPLOYED ? [DEPLOYED, DEPLOYED] : ['http://localhost:3100', 'http://localhost:3200'];
 
 export const settingsFor = (url: string) => ({
@@ -35,8 +44,8 @@ export default defineConfig({
   reporter: process.env.CI ? [['github'], ['list']] : 'list',
   use: { baseURL: SERVERS[0], trace: 'retain-on-failure', screenshot: 'only-on-failure' },
   projects: [
-    { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } }, testIgnore: /phone/ },
-    { name: 'phone', use: devices['Pixel 7'], testMatch: /phone/ },
+    { name: 'desktop', use: { ...devices[desktop], viewport: { width: 1440, height: 900 } }, testIgnore: /phone/ },
+    ...(phone ? [{ name: 'phone', use: devices[phone], testMatch: /phone/ }] : []),
   ],
   webServer: DEPLOYED ? undefined : SERVERS.map(server),
 });
