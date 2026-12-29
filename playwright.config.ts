@@ -11,11 +11,15 @@ const DEPLOYED = process.env.E2E_URL;
 const DATABASE_URL = process.env.E2E_DATABASE_URL ?? 'postgres://draftroom@127.0.0.1:5433/draftroom_e2e';
 export const SERVERS: readonly [string, string] = DEPLOYED ? [DEPLOYED, DEPLOYED] : ['http://localhost:3100', 'http://localhost:3200'];
 
+export const settingsFor = (url: string) => ({
+  DATABASE_URL, DATABASE_URL_UNPOOLED: DATABASE_URL, BETTER_AUTH_URL: url, BETTER_AUTH_SECRET: 'only-used-by-the-browser-tests-0123456789',
+});
+
 const server = (url: string) => ({
   command: `npx next start -p ${new URL(url).port}`,
   url: `${url}/sign-in`,
   reuseExistingServer: false,
-  env: { DATABASE_URL, DATABASE_URL_UNPOOLED: DATABASE_URL, BETTER_AUTH_URL: url, BETTER_AUTH_SECRET: 'only-used-by-the-browser-tests-0123456789' },
+  env: settingsFor(url),
 });
 
 export default defineConfig({
