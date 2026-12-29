@@ -22,6 +22,8 @@ export const LIMITS = {
   suggestion: 2000,
   updateBytes: 1024 * 1024,
   importBytes: 4 * 1024 * 1024,
+  /** About 150,000 words. Longer documents would be slow to open and edit in a browser. */
+  importCharacters: 1_000_000,
   importsPerHour: 30,
   pageSize: 24,
 } as const;

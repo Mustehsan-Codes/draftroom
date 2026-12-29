@@ -1,5 +1,6 @@
 import type { JSONContent } from '@tiptap/core';
 import { and, count, eq, gt } from 'drizzle-orm';
+import { plainTextOf } from '@/shared/editor-schema';
 import { LIMITS } from '@/shared/product';
 import { db } from '../db/client';
 import { attachments } from '../db/schema';
@@ -49,15 +50,23 @@ function assertWordFile(bytes: Uint8Array): void {
   if (entries.reduce((total, entry) => total + entry.size, 0) > MAX_UNPACKED_BYTES) throw tooLarge('This document is too large once unpacked.');
 }
 
+function assertLength(text: string): void {
+  if (text.length > LIMITS.importCharacters) throw tooLarge('This document is too long to edit here. The limit is one million characters.');
+}
+
 async function convert(kind: Kind, bytes: Uint8Array): Promise<JSONContent> {
   if (kind === 'word') assertWordFile(bytes);
   const text = kind === 'word' ? '' : readText(bytes);
+  assertLength(text);
+  let content: JSONContent;
   try {
-    if (kind === 'word') return await fromWord(bytes);
-    return kind === 'markdown' ? fromMarkdown(text) : fromPlainText(text);
+    if (kind === 'word') content = await fromWord(bytes);
+    else content = kind === 'markdown' ? fromMarkdown(text) : fromPlainText(text);
   } catch {
     throw new ApiError(422, 'unreadable_file', 'This file couldn’t be converted. It may be damaged.');
   }
+  if (kind === 'word') assertLength(plainTextOf(content));
+  return content;
 }
 
 /** The file's own name without folders, control characters or its extension. */

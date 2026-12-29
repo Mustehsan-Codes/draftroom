@@ -79,6 +79,28 @@ describe('importing', () => {
     expect(marksIn(content).map((mark) => [mark.type, mark.text])).toEqual([['bold', 'Thursday'], ['italic', 'room two'], ['underline', 'on time'], ['link', 'Agenda']]);
   });
 
+  test('everyday Markdown imports with all its words, whatever it contains', async () => {
+    const { content } = await imported('readme.md', [
+      '#### Deep heading',
+      '- [ ] open task\n- [x] done task',
+      '| Name | Role |\n|---|---|\n| Tom | Editor |',
+      '**[`npm test`](https://example.com)** runs *`everything`*',
+      '![logo](logo.png)',
+      '<!-- a note for authors -->',
+      '```js\nconst a = 1;\n```',
+    ].join('\n\n'));
+    expect(blocks(content)).toEqual(['heading', 'bulletList', 'paragraph', 'paragraph', 'paragraph', 'paragraph', 'codeBlock']);
+    expect(plainTextOf(content)).toBe(
+      'Deep heading\n☐ open task\n☑ done task\nName | Role\nTom | Editor\nnpm test runs everything\nlogo\nconst a = 1;',
+    );
+  });
+
+  test('a Word table becomes one line per row', async () => {
+    const { content } = await imported('rota.docx', await readFile('tests/fixtures/rota-table.docx'));
+    expect(plainTextOf(content)).toBe('Rota\nDay | Person\nMonday | Grace\nEnd of the rota.');
+    expect(content.content![0]).toMatchObject({ type: 'heading', attrs: { level: 3 } });
+  });
+
   test('scripts and unsafe links never reach the document', async () => {
     const source = '<script>alert(1)</script>\n\n<img src=x onerror=alert(1)>\n\n[click](javascript:alert(1)) [data](data:text/html,x)\n';
     const { content } = await imported('hostile.md', source);
@@ -105,6 +127,7 @@ describe('importing', () => {
     ['a Word file that unpacks to 50 MB', 'bomb.docx', zip('word/document.xml', 50 * 1024 * 1024), '', 413],
     ['a damaged Word file', 'broken.docx', zip('word/document.xml', 1), '', 422],
     ['an empty file', 'empty.txt', '', '', 422],
+    ['more than a million characters', 'novel.md', 'a'.repeat(1_000_001), '', 413],
     ['a file over 4 MB', 'large.txt', 'a'.repeat(4 * 1024 * 1024 + 1), '', 413],
   ])('refuses %s', async (_what, name, data, type, status) => {
     const before = (await database.select({ id: attachments.id }).from(attachments)).length;
