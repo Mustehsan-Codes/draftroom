@@ -34,7 +34,7 @@ function open(role: Role = 'editor') {
   start.getXmlFragment(TEXT_FIELD).insert(0, [new Y.XmlElement('paragraph')]);
   const sent: SyncRequest[] = [];
   const streams: FakeStream[] = [];
-  const send = vi.fn(async (_request: SyncRequest): Promise<SyncResult> => SAVED);
+  const send = vi.fn<Transport['send']>(async () => SAVED);
   const transport: Transport = {
     send: (request) => { sent.push(request); return send(request); },
     listen: (since) => { const stream = new FakeStream(since); streams.push(stream); return stream as unknown as EventSource; },
@@ -97,7 +97,7 @@ describe('saving', () => {
   test('only one request is in flight; later edits wait for it', async () => {
     const { session, send, edits, stored, write } = open();
     await vi.advanceTimersByTimeAsync(1_000);
-    let finish = (_result: SyncResult) => {};
+    let finish: (result: SyncResult) => void = () => {};
     send.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
     write('first');
     await vi.advanceTimersByTimeAsync(1_000);

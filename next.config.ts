@@ -2,7 +2,8 @@ import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
-  serverExternalPackages: ['@react-pdf/renderer', 'happy-dom', 'mammoth', 'pg'],
+  // Yjs is listed because pages and API routes must share one copy of it.
+  serverExternalPackages: ['@react-pdf/renderer', 'happy-dom', 'mammoth', 'pg', 'yjs'],
   // The PDF export reads its fonts from disk, which the build can't see by itself.
   outputFileTracingIncludes: { '/api/documents/[[]id[]]/export': ['./assets/fonts/*.ttf'] },
   headers: async () => [
