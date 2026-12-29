@@ -1,9 +1,10 @@
 'use client';
 
+import type { JSONContent } from '@tiptap/core';
 import type { Editor } from '@tiptap/react';
 import { useEditorState } from '@tiptap/react';
 import {
-  AlignCenter, AlignJustify, AlignLeft, AlignRight, Bold, ChevronDown, Code, Ellipsis, Italic, List, ListOrdered, Minus, Quote, Redo2, RemoveFormatting,
+  AlignCenter, AlignJustify, AlignLeft, AlignRight, Bold, ChevronDown, Code, Ellipsis, FileUp, Italic, List, ListOrdered, Minus, Quote, Redo2, RemoveFormatting,
   Strikethrough, Underline, Undo2,
 } from 'lucide-react';
 import type { MouseEvent } from 'react';
@@ -39,6 +40,14 @@ export function clearFormatting(editor: Editor): boolean {
   return editor.chain().focus().unsetAllMarks().clearNodes().unsetTextAlign().run();
 }
 
+/** Adds blocks below the paragraph, list or quote the cursor is in, so that nobody's text is split. An empty line is replaced. */
+export function insertBelow(editor: Editor, blocks: JSONContent[]): void {
+  const { $to } = editor.state.selection;
+  const emptyLine = $to.depth === 1 && $to.parent.content.size === 0;
+  const after = $to.depth > 0 ? $to.after(1) : $to.pos;
+  editor.chain().insertContentAt(emptyLine ? { from: $to.before(1), to: after } : after, blocks).focus().scrollIntoView().run();
+}
+
 function styleOf(editor: Editor): Style {
   if (editor.isActive('codeBlock')) return 'code';
   return (['1', '2', '3'] as const).find((level) => editor.isActive('heading', { level: Number(level) })) ?? 'text';
@@ -51,7 +60,7 @@ function setStyle(editor: Editor, style: Style): void {
   else chain.setHeading({ level: Number(style) as 1 | 2 | 3 }).run();
 }
 
-export function Toolbar({ editor }: { editor: Editor }) {
+export function Toolbar({ editor, onInsertFile }: { editor: Editor; onInsertFile: () => void }) {
   const now = useEditorState({
     editor,
     selector: ({ editor: current }) => ({
@@ -105,6 +114,7 @@ export function Toolbar({ editor }: { editor: Editor }) {
         <MenuChoices value={now.align} onChange={(align) => run().setTextAlign(align).run()} options={ALIGNMENTS} />
       </Menu>
       <Divider />
+      <IconButton icon={FileUp} label="Insert a file" onClick={onInsertFile} />
       <Menu
         tooltip="More formatting" onClosed={backToText}
         trigger={<button type="button" aria-label="More formatting" className={cn(MENU_BUTTON, 'size-9 justify-center')}><Ellipsis size={18} aria-hidden /></button>}

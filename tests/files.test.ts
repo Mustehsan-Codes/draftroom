@@ -3,6 +3,7 @@ import { deflateRawSync } from 'node:zlib';
 import type { JSONContent } from '@tiptap/core';
 import { beforeAll, describe, expect, test } from 'vitest';
 import * as attachmentRoute from '@/app/api/documents/[id]/attachments/[attachmentId]/route';
+import * as attachmentsRoute from '@/app/api/documents/[id]/attachments/route';
 import * as exportRoute from '@/app/api/documents/[id]/export/route';
 import * as documentRoute from '@/app/api/documents/[id]/route';
 import * as importRoute from '@/app/api/import/route';
@@ -134,6 +135,31 @@ describe('importing', () => {
     const reply = await upload(name, data, type);
     expect(reply.status, JSON.stringify(reply.body)).toBe(status);
     expect((await database.select({ id: attachments.id }).from(attachments)).length).toBe(before);
+  });
+});
+
+describe('inserting into a document', () => {
+  const insert = (id: string, name: string, data: string) => {
+    const form = new FormData();
+    form.set('file', new File([data], name));
+    return owner.call<{ content: JSONContent }>(attachmentsRoute.POST, 'POST', { params: { id }, form });
+  };
+
+  test('returns the content for the editor and attaches the original; the text changes only through the editor', async () => {
+    const id = await createDocument(database, { ownerId: owner.id, title: 'Draft', content: textContent('Before') });
+    const { status, body } = await insert(id, 'more.md', '## More\n\n- one\n');
+    expect(status).toBe(201);
+    expect(blocks(body.content)).toEqual(['heading', 'bulletList']);
+    const document = (await owner.call<DocumentWithContent>(documentRoute.GET, 'GET', { params: { id } })).body;
+    expect(document.attachments.map(({ filename }) => filename)).toEqual(['more.md']);
+    expect(plainTextOf(document.content)).toBe('Before');
+  });
+
+  test('refuses other types, and text too long for one edit, without keeping the file', async () => {
+    const id = await createDocument(database, { ownerId: owner.id, title: 'Draft', content: textContent('Before') });
+    expect((await insert(id, 'photo.png', 'x')).status).toBe(415);
+    expect((await insert(id, 'long.txt', 'a'.repeat(600_000))).status).toBe(413);
+    expect((await owner.call<DocumentWithContent>(documentRoute.GET, 'GET', { params: { id } })).body.attachments).toEqual([]);
   });
 });
 

@@ -1,5 +1,6 @@
 'use client';
 
+import type { JSONContent } from '@tiptap/core';
 import { FileUp } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useRef, useState, type DragEvent } from 'react';
@@ -14,13 +15,13 @@ import { LIMITS } from '@/shared/product';
 const ACCEPT = '.docx,.md,.markdown,.txt';
 
 /** XMLHttpRequest because fetch can't report how much has been sent. */
-function upload(file: File, onProgress: (share: number) => void): Promise<{ id: string }> {
+function upload<T>(path: string, file: File, onProgress: (share: number) => void): Promise<T> {
   return new Promise((resolve, reject) => {
     const request = new XMLHttpRequest();
-    request.open('POST', '/api/import');
+    request.open('POST', path);
     request.responseType = 'json';
     request.upload.onprogress = (event) => onProgress(event.lengthComputable ? event.loaded / event.total : 0);
-    request.onload = () => (request.status === 201 ? resolve(request.response as { id: string }) : reject(failureFrom(request.status, request.response)));
+    request.onload = () => (request.status === 201 ? resolve(request.response as T) : reject(failureFrom(request.status, request.response)));
     request.onerror = () => reject(new Error('The upload was interrupted. Check your connection and try again.'));
     const form = new FormData();
     form.set('file', file);
@@ -28,7 +29,13 @@ function upload(file: File, onProgress: (share: number) => void): Promise<{ id: 
   });
 }
 
-export function ImportDialog({ onClose }: { onClose: () => void }) {
+interface ImportDialogProps {
+  onClose: () => void;
+  /** Adds the file to this document instead of making a new one. */
+  into?: { documentId: string; onContent: (content: JSONContent) => void };
+}
+
+export function ImportDialog({ onClose, into }: ImportDialogProps) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
@@ -48,8 +55,12 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
     setBusy(true);
     setSent(0);
     try {
-      const { id } = await upload(chosen, setSent);
-      router.push(`/documents/${id}`);
+      if (into) {
+        into.onContent((await upload<{ content: JSONContent }>(`/api/documents/${into.documentId}/attachments`, chosen, setSent)).content);
+        onClose();
+      } else {
+        router.push(`/documents/${(await upload<{ id: string }>('/api/import', chosen, setSent)).id}`);
+      }
     } catch (failure) {
       setError(messageOf(failure));
       setBusy(false);
@@ -63,7 +74,12 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <Dialog open onOpenChange={onClose} title="Import a file" description="Word (.docx), Markdown (.md) or plain text (.txt), up to 4 MB. It becomes a new document that only you can see.">
+    <Dialog
+      open onOpenChange={onClose} title={into ? 'Insert a file' : 'Import a file'}
+      description={`Word (.docx), Markdown (.md) or plain text (.txt), up to 4 MB. ${into
+        ? 'Its text is added below the paragraph your cursor is in, and the file stays attached to this document.'
+        : 'It becomes a new document that only you can see.'}`}
+    >
       <div
         onDragOver={(event) => { event.preventDefault(); setDragging(true); }}
         onDragLeave={() => setDragging(false)}

@@ -14,6 +14,7 @@ import { NoticePage } from '@/components/notice';
 import { linkButton } from '@/components/ui/button';
 import { useReview } from '@/features/review/queries';
 import { ReviewPanel, type Draft } from '@/features/review/review-panel';
+import { ImportDialog } from '@/features/files/import-dialog';
 import { ShareDialog } from '@/features/sharing/share-dialog';
 import { HistoryPanel } from '@/features/versions/history-panel';
 import { api } from '@/lib/api';
@@ -30,7 +31,7 @@ import { rangeOf, ReviewMarks, showMarks, textSource, type ReviewMark } from './
 import { SelectionToolbar } from './selection-toolbar';
 import { SidePanel, type Panel } from './side-panel';
 import { StatusBar } from './status-bar';
-import { clearFormatting, Toolbar } from './toolbar';
+import { clearFormatting, insertBelow, Toolbar } from './toolbar';
 
 interface EditorScreenProps {
   user: PersonWithEmail;
@@ -79,6 +80,7 @@ export function EditorScreen({ user, document: initial, seq, update }: EditorScr
   const [draft, setDraft] = useState<Draft | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
+  const [inserting, setInserting] = useState(false);
   const [place, setPlace] = useState<Place | null>(null);
 
   const editor = useEditor({
@@ -150,7 +152,7 @@ export function EditorScreen({ user, document: initial, seq, update }: EditorScr
       <div className="flex min-h-0 flex-1">
         <div className="flex min-w-0 flex-1 flex-col">
           <div className="mx-2 flex shrink-0 justify-center sm:mx-4">
-            {canEdit ? <Toolbar editor={editor} /> : <ReadOnlyNote refused={state.refused} canComment={canComment} />}
+            {canEdit ? <Toolbar editor={editor} onInsertFile={() => setInserting(true)} /> : <ReadOnlyNote refused={state.refused} canComment={canComment} />}
           </div>
           <Pages editor={editor} onPlace={setPlace} />
         </div>
@@ -171,6 +173,18 @@ export function EditorScreen({ user, document: initial, seq, update }: EditorScr
 
       <StatusBar editor={editor} live={state.live} place={place} />
       {canComment && <SelectionToolbar editor={editor} canEdit={canEdit} onComment={() => startDraft('comment')} onSuggest={() => startDraft('suggestion')} />}
+      {inserting && canEdit && (
+        <ImportDialog
+          onClose={() => setInserting(false)}
+          into={{
+            documentId: id,
+            onContent: (content) => {
+              insertBelow(editor, content.content ?? []);
+              void client.invalidateQueries({ queryKey: ['document', id, 'detail'] });
+            },
+          }}
+        />
+      )}
       {sharing && <ShareDialog document={{ id, title: detail.title, role: state.role }} userId={user.id} onClose={() => setSharing(false)} />}
     </div>
   );

@@ -58,7 +58,7 @@ export function ExportMenu({ documentId, attachments, beforeExport, compact }: E
       {attachments.length > 0 && (
         <>
           <MenuLine />
-          <MenuNote>Imported from</MenuNote>
+          <MenuNote>Attached files</MenuNote>
           {attachments.map((file) => (
             <MenuItem key={file.id} icon={Paperclip} onSelect={() => void run('the original file', `attachments/${file.id}`, file.filename)}>{file.filename}</MenuItem>
           ))}

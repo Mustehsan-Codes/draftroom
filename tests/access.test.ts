@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, test } from 'vitest';
 import * as commentRoute from '@/app/api/comments/[commentId]/route';
 import * as repliesRoute from '@/app/api/comments/[commentId]/replies/route';
 import * as attachmentRoute from '@/app/api/documents/[id]/attachments/[attachmentId]/route';
+import * as attachmentsRoute from '@/app/api/documents/[id]/attachments/route';
 import * as commentsRoute from '@/app/api/documents/[id]/comments/route';
 import * as duplicateRoute from '@/app/api/documents/[id]/duplicate/route';
 import * as exportRoute from '@/app/api/documents/[id]/export/route';
@@ -45,7 +46,7 @@ async function setUp() {
   const [suggestion] = await database.insert(suggestions)
     .values({ documentId: id, authorId: people.owner.id, anchor: { from: {}, to: {} }, originalText: 'a', suggestedText: 'b' }).returning();
   const [file] = await database.insert(attachments)
-    .values({ documentId: id, uploadedBy: people.owner.id, filename: 'a.txt', mimeType: 'text/plain', size: 1, data: new Uint8Array([65]) }).returning();
+    .values({ documentId: id, uploadedBy: people.owner.id, filename: 'a.txt', mimeType: 'text/plain', size: 1, data: new Uint8Array([65]), createdAt: new Date(0) }).returning();
   await insertVersion(database, id, { authorId: people.owner.id, kind: 'manual' });
   return { id, commentId: comment!.id, suggestionId: suggestion!.id, attachmentId: file!.id };
 }
@@ -58,6 +59,7 @@ interface Operation {
   method: string;
   params: (setup: Setup) => Record<string, string>;
   json?: unknown;
+  file?: string;
   query?: string;
   allowed: Role[];
 }
@@ -76,6 +78,7 @@ const OPERATIONS: Operation[] = [
   { name: 'share a cursor', handler: syncRoute.POST, method: 'POST', params: byDocument, json: { clientId: 2, presence: null }, allowed: everyone },
   { name: 'export', handler: exportRoute.GET, method: 'GET', params: byDocument, query: '?format=markdown', allowed: everyone },
   { name: 'download the original file', handler: attachmentRoute.GET, method: 'GET', params: ({ id, attachmentId }) => ({ id, attachmentId }), allowed: everyone },
+  { name: 'insert a file', handler: attachmentsRoute.POST, method: 'POST', params: byDocument, file: 'notes.txt', allowed: ['owner', 'editor'] },
   { name: 'see who has access', handler: sharesRoute.GET, method: 'GET', params: byDocument, allowed: everyone },
   { name: 'add someone', handler: sharesRoute.POST, method: 'POST', params: byDocument, json: { userId: 'STRANGER', role: 'viewer' }, allowed: ['owner'] },
   { name: 'change a role', handler: shareRoute.PATCH, method: 'PATCH', params: ({ id }) => ({ id, person: 'VIEWER' }), json: { role: 'editor' }, allowed: ['owner'] },
@@ -105,8 +108,10 @@ describe('every operation, as every kind of person', () => {
         const params = Object.fromEntries(Object.entries(operation.params(setup))
           .map(([key, value]) => [key, value === 'TARGET' ? target.id : value === 'VIEWER' ? people.viewer.id : value]));
         const json = JSON.parse(JSON.stringify(operation.json ?? null).replace('STRANGER', people.stranger.id)) as unknown;
+        const form = new FormData();
+        if (operation.file) form.set('file', new File(['Hello'], operation.file));
         const response = await people[who].raw(operation.handler, operation.method, {
-          params, ...(operation.json !== undefined && { json }), query: operation.query,
+          params, ...(operation.json !== undefined && { json }), ...(operation.file && { form }), query: operation.query,
         });
         const expected = who === 'stranger' ? 404 : operation.allowed.includes(who) ? 'allowed' : 403;
         expect(response.status < 300 ? 'allowed' : response.status, `${who}: ${operation.name}`).toBe(expected);

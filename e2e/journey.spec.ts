@@ -78,6 +78,35 @@ test('import a Word file, then export it as Markdown and PDF', async ({ browser 
   expect((await readFile(await printed.path())).subarray(0, 5).toString()).toBe('%PDF-');
 });
 
+test('a file is inserted into a document that has text, and stays attached to it', async ({ browser }) => {
+  const page = await openAs(browser, 'nadia');
+  const title = `Insert ${Date.now()}`;
+  const id = await createDocument(page, title, { tom: 'editor' });
+  await openDocument(page, id);
+  const tom = await openAs(browser, 'tom');
+  await openDocument(tom, id);
+  await text(page).click();
+  await page.keyboard.type('Before');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('After');
+  await page.keyboard.press('ArrowUp');
+
+  await page.getByRole('button', { name: 'Insert a file' }).click();
+  await expect(page.getByRole('dialog')).toContainText('Word (.docx), Markdown (.md) or plain text (.txt), up to 4 MB');
+  await page.getByLabel('File to import').setInputFiles('tests/fixtures/meeting-notes.docx');
+  await expect(text(page).getByRole('heading', { level: 1, name: 'Meeting notes' })).toBeVisible();
+  await saved(page);
+  await expect(text(page).locator('> p').first()).toHaveText('Before');
+  await expect(text(page).locator('> p').last()).toHaveText('After');
+  await expect(text(tom).getByRole('heading', { level: 1, name: 'Meeting notes' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Export' }).click();
+  await expect(page.getByRole('menuitem', { name: 'meeting-notes.docx' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(text(page).getByRole('heading', { level: 1, name: 'Meeting notes' })).toHaveCount(0);
+});
+
 test('a file that isn’t what it says is refused with a reason', async ({ browser }) => {
   const page = await openAs(browser, 'nadia');
   await page.goto('/documents');
