@@ -1,24 +1,29 @@
-import { expect, type Browser, type Locator, type Page } from '@playwright/test';
+import { expect, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test';
+import { SERVERS } from '../playwright.config';
 import { DEMO_PASSWORD } from '../src/shared/product';
 
 export type DemoName = 'nadia' | 'tom' | 'grace' | 'luis';
 
-let visitors = 0;
+type SignedIn = Awaited<ReturnType<BrowserContext['storageState']>>;
+const signedIn = new Map<string, SignedIn>();
 
-/** Opens a separate browser session signed in as a demo person. */
-export async function openAs(browser: Browser, name: DemoName, server = 'http://localhost:3100'): Promise<Page> {
-  visitors += 1;
-  // Each session gets its own address, so the sign-in limit doesn't stop the suite.
-  const address = `10.${process.pid % 250}.${Math.floor(visitors / 250)}.${visitors % 250}`;
-  const context = await browser.newContext({ baseURL: server, extraHTTPHeaders: { 'x-forwarded-for': address } });
-  const reply = await context.request.post('/api/auth/sign-in/email', {
-    data: { email: `${name}@draftroom.test`, password: DEMO_PASSWORD }, headers: { origin: server },
-  });
-  expect(reply.ok(), await reply.text()).toBe(true);
+/** Opens a separate browser session as a demo person. Signs in once per person and server, to stay under the sign-in limit. */
+export async function openAs(browser: Browser, name: DemoName, server = SERVERS[0]): Promise<Page> {
+  const key = `${name} ${server}`;
+  const context = await browser.newContext({ baseURL: server, storageState: signedIn.get(key) });
+  if (!signedIn.has(key)) {
+    // Its own address for every sign-in: locally, all browsers would otherwise share one limit.
+    const reply = await context.request.post('/api/auth/sign-in/email', {
+      data: { email: `${name}@draftroom.test`, password: DEMO_PASSWORD },
+      headers: { origin: server, 'x-forwarded-for': `10.${process.pid % 250}.0.${signedIn.size + 1}` },
+    });
+    expect(reply.ok(), await reply.text()).toBe(true);
+    signedIn.set(key, await context.storageState());
+  }
   return context.newPage();
 }
 
-const headers = (page: Page) => ({ origin: new URL(page.url() === 'about:blank' ? 'http://localhost:3100' : page.url()).origin });
+const headers = (page: Page) => ({ origin: page.url() === 'about:blank' ? SERVERS[0] : new URL(page.url()).origin });
 
 /** Creates a document through the API, for tests that are about something else. */
 export async function createDocument(page: Page, title: string, shares: Partial<Record<DemoName, string>> = {}): Promise<string> {

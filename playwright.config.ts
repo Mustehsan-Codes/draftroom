@@ -4,9 +4,12 @@ import { defineConfig, devices } from '@playwright/test';
  * Runs against the production build (`npm run build` first) and a real Postgres.
  * Two copies of the app share one database, as separate instances do in production, so the live editing tests
  * prove that people on different servers see each other's changes.
+ *
+ * With E2E_URL set, the same tests run against that deployed copy instead.
  */
+const DEPLOYED = process.env.E2E_URL;
 const DATABASE_URL = process.env.E2E_DATABASE_URL ?? 'postgres://draftroom@127.0.0.1:5433/draftroom_e2e';
-export const SERVERS = ['http://localhost:3100', 'http://localhost:3200'] as const;
+export const SERVERS: readonly [string, string] = DEPLOYED ? [DEPLOYED, DEPLOYED] : ['http://localhost:3100', 'http://localhost:3200'];
 
 const server = (url: string) => ({
   command: `npx next start -p ${new URL(url).port}`,
@@ -17,18 +20,19 @@ const server = (url: string) => ({
 
 export default defineConfig({
   testDir: 'e2e',
-  globalSetup: './e2e/prepare-database.ts',
+  globalSetup: DEPLOYED ? undefined : './e2e/prepare-database.ts',
   fullyParallel: true,
-  workers: 3,
+  // A deployed copy counts sign-ins per address, and all workers share one.
+  workers: DEPLOYED ? 2 : 3,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
-  timeout: 45_000,
-  expect: { timeout: 10_000 },
+  timeout: DEPLOYED ? 90_000 : 45_000,
+  expect: { timeout: DEPLOYED ? 20_000 : 10_000 },
   reporter: process.env.CI ? [['github'], ['list']] : 'list',
   use: { baseURL: SERVERS[0], trace: 'retain-on-failure', screenshot: 'only-on-failure' },
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } }, testIgnore: /phone/ },
     { name: 'phone', use: devices['Pixel 7'], testMatch: /phone/ },
   ],
-  webServer: SERVERS.map(server),
+  webServer: DEPLOYED ? undefined : SERVERS.map(server),
 });

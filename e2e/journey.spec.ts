@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
+import { SERVERS } from '../playwright.config';
 import { openAs, openDocument, saved, text } from './support';
 
 test('write, format, reload, share: the reviewer’s first five minutes', async ({ page, browser }) => {
@@ -14,7 +15,8 @@ test('write, format, reload, share: the reviewer’s first five minutes', async 
   await page.keyboard.press('Enter');
 
   await text(page).click();
-  await page.getByRole('combobox', { name: 'Text style' }).selectOption('Heading 1');
+  await page.getByRole('button', { name: 'Text style' }).click();
+  await page.getByRole('menuitemradio', { name: 'Heading 1' }).click();
   await page.keyboard.type('Launch plan');
   await page.keyboard.press('Enter');
   await page.keyboard.type('This part is ');
@@ -89,7 +91,7 @@ test('find, copy, trash, restore and delete a document', async ({ browser }) => 
   const page = await openAs(browser, 'nadia');
   const title = `Tidy ${Date.now()}`;
   await page.goto('/documents');
-  const { id } = (await (await page.request.post('/api/documents', { data: { title }, headers: { origin: 'http://localhost:3100' } })).json()) as { id: string };
+  const { id } = (await (await page.request.post('/api/documents', { data: { title }, headers: { origin: SERVERS[0] } })).json()) as { id: string };
   await openDocument(page, id);
   await page.getByRole('link', { name: 'Back to documents' }).click();
 
