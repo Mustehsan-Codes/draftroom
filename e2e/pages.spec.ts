@@ -71,11 +71,12 @@ test('search suggests documents while typing, in any order of words', async ({ b
   await expect(page).toHaveURL(new RegExp(id));
 });
 
-test('a long list has numbered pages, and sorts by its headings', async ({ browser }) => {
+test('a long list has numbered pages, sorts by its headings and shows cut names in full', async ({ browser }) => {
   const page = await openAs(browser, 'luis');
   await page.goto('/documents');
   const stamp = String(Date.now());
-  const ids = await Promise.all(Array.from({ length: 14 }, (_, index) => createDocument(page, `Note ${String(index + 1).padStart(2, '0')} ${stamp}`)));
+  const long = `Note 01 ${stamp}, with a name that is far too long for its column, ${'and longer '.repeat(9)}`.trim();
+  const ids = await Promise.all([createDocument(page, long), ...Array.from({ length: 13 }, (_, index) => createDocument(page, `Note ${String(index + 2).padStart(2, '0')} ${stamp}`))]);
   await page.goto(`/documents?view=mine&search=${stamp}`);
   await page.getByRole('button', { name: 'List', exact: true }).click();
   const names = page.getByRole('table', { name: 'Documents' }).getByRole('link');
@@ -84,6 +85,10 @@ test('a long list has numbered pages, and sorts by its headings', async ({ brows
 
   await page.getByRole('columnheader', { name: 'Name' }).getByRole('button').click();
   await expect(names.first()).toContainText('Note 01');
+  await names.nth(1).hover();
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
+  await names.first().hover({ position: { x: 40, y: 8 } });
+  await expect(page.getByRole('tooltip')).toHaveText(long);
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await expect(names).toHaveText([`Note 13 ${stamp}`, `Note 14 ${stamp}`]);
   await expect(page.getByRole('button', { name: 'Next', exact: true })).toBeDisabled();

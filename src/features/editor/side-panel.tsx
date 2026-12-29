@@ -11,7 +11,7 @@ export function SidePanel({ title, onClose, children }: { title: string; onClose
   return (
     <aside
       aria-label={title}
-      className="fixed inset-x-0 bottom-0 z-20 flex h-[64dvh] animate-appear flex-col overflow-hidden rounded-t-dialog border border-rule bg-page shadow-float sm:inset-x-auto sm:top-32 sm:right-3 sm:bottom-11 sm:h-auto sm:w-92 sm:rounded-panel xl:static xl:mr-4 xl:shrink-0 xl:shadow-raised"
+      className="fixed inset-x-0 bottom-0 z-20 flex h-[64dvh] animate-appear flex-col overflow-hidden rounded-t-dialog border border-rule bg-page shadow-float sm:inset-x-auto sm:top-32 sm:right-3 sm:bottom-11 sm:h-auto sm:w-92 sm:rounded-panel lg:static lg:mr-4 lg:shrink-0 lg:shadow-raised"
     >
       <div className="flex items-center justify-between py-2 pr-2 pl-5">
         <h2 className="font-semibold tracking-tight">{title}</h2>

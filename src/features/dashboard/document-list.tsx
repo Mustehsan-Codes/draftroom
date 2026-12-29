@@ -32,7 +32,7 @@ export function DocumentList({ items, layout, onAction, ...sorting }: DocumentLi
     );
   }
   return (
-    <div role="table" aria-label="Documents">
+    <div role="table" aria-label="Documents" className="@container">
       <ListHeading {...sorting} />
       <div role="rowgroup" className="divide-y divide-rule">
         {items.map((document) => <DocumentRow key={document.id} document={document} onAction={(action) => onAction(document, action)} />)}

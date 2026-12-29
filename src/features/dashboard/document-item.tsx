@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Menu, MenuItem, MenuLine } from '@/components/ui/menu';
+import { OneLine } from '@/components/ui/tooltip';
 import { formatDate, formatFull, formatRecent } from '@/lib/format';
 import { cn } from '@/lib/cn';
 import { usualOrder, type DocumentSort, type DocumentSummary, type SortOrder } from '@/shared/contracts';
@@ -24,10 +25,11 @@ function Access({ document: { role, sharedWith } }: { document: DocumentSummary 
 }
 
 function Owner({ document: { role, owner } }: { document: DocumentSummary }) {
+  const name = role === 'owner' ? 'You' : owner.name;
   return (
     <span className="flex min-w-0 items-center gap-2">
       <Avatar name={owner.name} color={owner.color} size={22} />
-      <span className="truncate">{role === 'owner' ? 'You' : owner.name}</span>
+      <span className="min-w-0"><OneLine text={name} /></span>
     </span>
   );
 }
@@ -95,7 +97,7 @@ export function DocumentCard({ document, onAction }: ItemProps) {
       </div>
       <div className="flex items-start gap-1 pt-3.5 pr-2 pl-4">
         <div className="min-w-0 flex-1">
-          <h3 className="truncate"><TitleLink document={document} /></h3>
+          <h3><OneLine text={document.title}><TitleLink document={document} /></OneLine></h3>
           <p className="mt-0.5 truncate text-sm text-pencil"><Changed document={document} /></p>
         </div>
         <ItemMenu document={document} onAction={onAction} />
@@ -108,7 +110,10 @@ export function DocumentCard({ document, onAction }: ItemProps) {
   );
 }
 
-const COLUMNS = 'lg:grid-cols-[minmax(0,1fr)_10rem_9rem_8rem_9rem_2.25rem]';
+/** The name gets all the room the other columns don't need. They go by the width of the table, not of the window. */
+const COLUMNS = '@2xl:grid-cols-[minmax(0,1fr)_6.75rem_5.75rem_7rem_2.25rem] @4xl:grid-cols-[minmax(0,1fr)_10rem_7rem_7rem_8.5rem_2.25rem]';
+const WIDE = 'hidden @2xl:block';
+const WIDEST = 'hidden @4xl:block';
 
 export interface Sorting {
   sort: DocumentSort;
@@ -116,20 +121,20 @@ export interface Sorting {
   onSort: (next: { sort: DocumentSort; order: SortOrder }) => void;
 }
 
-const HEADINGS: { label: string; sort?: DocumentSort }[] = [
-  { label: 'Name', sort: 'title' }, { label: 'Owner' }, { label: 'Last edited', sort: 'edited' }, { label: 'Created', sort: 'created' }, { label: 'Access' },
+const HEADINGS: { label: string; sort?: DocumentSort; className?: string }[] = [
+  { label: 'Name', sort: 'title' }, { label: 'Owner' }, { label: 'Last edited', sort: 'edited' }, { label: 'Created', sort: 'created', className: WIDEST }, { label: 'Access' },
 ];
 
 /** A click sorts by that column, and a second click turns the order around. */
 export function ListHeading({ sort, order, onSort }: Sorting) {
   return (
-    <div role="rowgroup" className="hidden border-b border-rule bg-rail px-4 text-xs font-medium text-pencil lg:block">
-      <div role="row" className={cn('grid items-center gap-x-4', COLUMNS)}>
-        {HEADINGS.map(({ label, sort: own }) => {
+    <div role="rowgroup" className={cn('border-b border-rule bg-rail px-4 text-xs font-medium text-pencil', WIDE)}>
+      <div role="row" className={cn('grid items-center gap-x-3', COLUMNS)}>
+        {HEADINGS.map(({ label, sort: own, className }) => {
           const on = own === sort;
           const Arrow = order === 'asc' ? ArrowUp : ArrowDown;
           return (
-            <div key={label} role="columnheader" aria-sort={on ? (order === 'asc' ? 'ascending' : 'descending') : undefined}>
+            <div key={label} role="columnheader" className={className} aria-sort={on ? (order === 'asc' ? 'ascending' : 'descending') : undefined}>
               {own ? (
                 <button
                   type="button" onClick={() => onSort({ sort: own, order: on ? (order === 'asc' ? 'desc' : 'asc') : usualOrder(own) })}
@@ -149,18 +154,18 @@ export function ListHeading({ sort, order, onSort }: Sorting) {
 
 export function DocumentRow({ document, onAction }: ItemProps) {
   return (
-    <div role="row" className={cn('relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 px-4 py-2.5 transition-colors hover:bg-rail', COLUMNS)}>
+    <div role="row" className={cn('relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 px-4 py-2.5 transition-colors hover:bg-rail', COLUMNS)}>
       <div role="cell" className="flex min-w-0 items-center gap-3">
         <span className="grid size-9 shrink-0 place-items-center rounded-control bg-green-wash text-green" aria-hidden><FileText size={18} /></span>
         <div className="min-w-0">
-          <p className="truncate"><TitleLink document={document} /></p>
-          <p className="truncate text-sm text-pencil lg:hidden">{document.role === 'owner' ? 'You' : document.owner.name} · <Changed document={document} /></p>
+          <OneLine text={document.title}><TitleLink document={document} /></OneLine>
+          <p className="truncate text-sm text-pencil @2xl:hidden">{document.role === 'owner' ? 'You' : document.owner.name} · <Changed document={document} /></p>
         </div>
       </div>
-      <div role="cell" className="hidden text-sm text-pencil lg:block"><Owner document={document} /></div>
-      <div role="cell" className="hidden text-sm text-pencil lg:block"><Changed document={document} bare /></div>
-      <div role="cell" className="hidden text-sm text-pencil lg:block">{formatDate(document.createdAt)}</div>
-      <div role="cell" className="hidden lg:block"><Access document={document} /></div>
+      <div role="cell" className={cn('text-sm text-pencil', WIDE)}><Owner document={document} /></div>
+      <div role="cell" className={cn('text-sm text-pencil', WIDE)}><Changed document={document} bare /></div>
+      <div role="cell" className={cn('text-sm text-pencil', WIDEST)}>{formatDate(document.createdAt)}</div>
+      <div role="cell" className={WIDE}><Access document={document} /></div>
       <div role="cell"><ItemMenu document={document} onAction={onAction} /></div>
     </div>
   );
