@@ -5,6 +5,7 @@ import { useEditorState } from '@tiptap/react';
 import { BubbleMenu } from '@tiptap/react/menus';
 import { Bold, Italic, MessageSquarePlus, PenLine, Underline } from 'lucide-react';
 import { IconButton } from '@/components/ui/icon-button';
+import { keepFocusInText } from './toolbar';
 
 interface SelectionToolbarProps {
   editor: Editor;
@@ -32,7 +33,7 @@ export function SelectionToolbar({ editor, canEdit, onComment, onSuggest }: Sele
       shouldShow={({ state, element }) => !state.selection.empty && (editor.isFocused || !editor.isEditable || element.contains(document.activeElement))}
       options={{ placement: 'top', offset: 8, flip: true, shift: { padding: 8 } }}
       className="z-30 flex animate-appear items-center gap-0.5 rounded-panel border border-rule bg-page p-1.5 shadow-float"
-      role="toolbar" aria-label="Selected text"
+      role="toolbar" aria-label="Selected text" onMouseDown={keepFocusInText}
     >
       {canEdit && (
         <>

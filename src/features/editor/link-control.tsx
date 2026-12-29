@@ -69,7 +69,12 @@ export function LinkControl({ editor }: { editor: Editor }) {
         </Popover.Trigger>
       </Tooltip>
       <Popover.Portal>
-        <Popover.Content sideOffset={6} collisionPadding={8} className="z-50 w-84 animate-appear rounded-panel border border-rule bg-page p-4 shadow-float">
+        <Popover.Content
+          sideOffset={6} collisionPadding={8}
+          // Back to the text, not to the button, so typing continues where it was.
+          onCloseAutoFocus={(event) => { event.preventDefault(); editor.view.focus(); }}
+          className="z-50 w-84 animate-appear rounded-panel border border-rule bg-page p-4 shadow-float"
+        >
           <form onSubmit={apply}>
             <Field label="Link address" value={href} placeholder="https://" error={error || undefined} onChange={(event) => setHref(event.target.value)} />
             <div className="mt-3 flex justify-end gap-2">

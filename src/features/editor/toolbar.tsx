@@ -6,6 +6,7 @@ import {
   AlignCenter, AlignJustify, AlignLeft, AlignRight, Bold, ChevronDown, Code, Ellipsis, Italic, List, ListOrdered, Minus, Quote, Redo2, RemoveFormatting,
   Strikethrough, Underline, Undo2,
 } from 'lucide-react';
+import type { MouseEvent } from 'react';
 import { IconButton } from '@/components/ui/icon-button';
 import { Menu, MenuChoices, MenuItem, MenuLine } from '@/components/ui/menu';
 import { cn } from '@/lib/cn';
@@ -30,6 +31,9 @@ const ALIGNMENTS = [
 const MENU_BUTTON = 'inline-flex min-h-9 shrink-0 items-center gap-1 rounded-control transition-colors hover:bg-ink/7 data-[state=open]:bg-ink/7';
 
 const Divider = () => <span className="mx-1.5 h-5 w-px shrink-0 bg-rule" aria-hidden />;
+
+/** A click on a toolbar must not take the keyboard away from the text, not even for a moment: the next key would be lost. */
+export const keepFocusInText = (event: MouseEvent) => event.preventDefault();
 
 export function clearFormatting(editor: Editor): boolean {
   return editor.chain().focus().unsetAllMarks().clearNodes().unsetTextAlign().run();
@@ -64,12 +68,12 @@ export function Toolbar({ editor }: { editor: Editor }) {
     }),
   });
   const run = () => editor.chain().focus();
-  const backToText = () => editor.commands.focus();
+  const backToText = () => editor.view.focus();
   const AlignIcon = ALIGNMENTS.find(({ value }) => value === now.align)!.icon;
 
   return (
     <div
-      role="toolbar" aria-label="Formatting"
+      role="toolbar" aria-label="Formatting" onMouseDown={keepFocusInText}
       className="flex items-center gap-0.5 overflow-x-auto rounded-panel border border-rule bg-page p-1.5 shadow-raised [scrollbar-width:none]"
     >
       <IconButton icon={Undo2} label="Undo" shortcut="Ctrl+Z" disabled={!now.canUndo} onClick={() => run().undo().run()} />
