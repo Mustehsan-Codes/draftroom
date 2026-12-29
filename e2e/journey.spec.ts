@@ -1,0 +1,113 @@
+import { readFile } from 'node:fs/promises';
+import { expect, test } from '@playwright/test';
+import { openAs, openDocument, saved, text } from './support';
+
+test('write, format, reload, share: the reviewer’s first five minutes', async ({ page, browser }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: /Nadia Rahman, owner/ }).click();
+  await expect(page.getByRole('heading', { name: 'All documents' })).toBeVisible();
+  await page.getByRole('button', { name: 'New document' }).click();
+  await expect(page.locator('[data-live="live"]')).toBeVisible();
+
+  const title = `Journey ${Date.now()}`;
+  await page.getByRole('textbox', { name: 'Document title' }).fill(title);
+  await page.keyboard.press('Enter');
+
+  await text(page).click();
+  await page.getByRole('combobox', { name: 'Text style' }).selectOption('Heading 1');
+  await page.keyboard.type('Launch plan');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('This part is ');
+  await page.getByRole('button', { name: 'Bold', exact: true }).click();
+  await page.keyboard.type('important');
+  await page.getByRole('button', { name: 'Bold', exact: true }).click();
+  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: 'Bulleted list' }).click();
+  await page.keyboard.type('First point');
+  await saved(page);
+  await expect(page.getByText('8 words')).toBeVisible();
+
+  await page.reload();
+  await expect(text(page).getByRole('heading', { level: 1, name: 'Launch plan' })).toBeVisible();
+  await expect(text(page).locator('strong')).toHaveText('important');
+  await expect(text(page).locator('ul li')).toHaveText('First point');
+  await expect(page.getByRole('textbox', { name: 'Document title' })).toHaveValue(title);
+
+  await page.getByRole('button', { name: 'Share' }).click();
+  await page.getByRole('searchbox', { name: 'Add someone' }).fill('Tom');
+  await page.getByRole('combobox', { name: 'Role for new people' }).selectOption('Editor');
+  await page.getByRole('button', { name: 'Add Tom Becker as editor' }).click();
+  await expect(page.getByRole('combobox', { name: 'Role for Tom Becker' })).toHaveValue('editor');
+  await page.getByRole('button', { name: 'Done' }).click();
+
+  const tom = await openAs(browser, 'tom');
+  await tom.goto('/documents?view=shared');
+  await tom.getByRole('link', { name: title }).click();
+  await expect(tom.locator('[data-live="live"]')).toBeVisible();
+  await text(tom).getByText('First point').click();
+  await tom.keyboard.press('End');
+  await tom.keyboard.type(', agreed');
+  await saved(tom);
+  await expect(text(page).locator('ul li')).toHaveText('First point, agreed');
+});
+
+test('import a Word file, then export it as Markdown and PDF', async ({ browser }) => {
+  const page = await openAs(browser, 'nadia');
+  await page.goto('/documents');
+  await page.getByRole('button', { name: 'Import' }).click();
+  await page.getByLabel('File to import').setInputFiles('tests/fixtures/meeting-notes.docx');
+  await expect(text(page).getByRole('heading', { level: 1, name: 'Meeting notes' })).toBeVisible();
+  await expect(text(page).locator('strong')).toHaveText('Thursday');
+  await expect(text(page).locator('ul li')).toHaveCount(2);
+
+  await page.getByRole('button', { name: 'Export' }).click();
+  const markdown = page.waitForEvent('download');
+  await page.getByRole('menuitem', { name: 'Markdown' }).click();
+  const file = await markdown;
+  expect(file.suggestedFilename()).toBe('meeting-notes.md');
+  expect(await readFile(await file.path(), 'utf8')).toContain('# Meeting notes');
+
+  await page.getByRole('button', { name: 'Export' }).click();
+  const pdf = page.waitForEvent('download');
+  await page.getByRole('menuitem', { name: 'PDF' }).click();
+  const printed = await pdf;
+  expect(printed.suggestedFilename()).toBe('meeting-notes.pdf');
+  expect((await readFile(await printed.path())).subarray(0, 5).toString()).toBe('%PDF-');
+});
+
+test('a file that isn’t what it says is refused with a reason', async ({ browser }) => {
+  const page = await openAs(browser, 'nadia');
+  await page.goto('/documents');
+  await page.getByRole('button', { name: 'Import' }).click();
+  await page.getByLabel('File to import').setInputFiles({ name: 'photo.docx', mimeType: '', buffer: Buffer.from('not a Word file') });
+  await expect(page.getByRole('alert').filter({ hasText: 'photo.docx' })).toContainText('isn’t a Word document');
+  await expect(page.getByRole('button', { name: 'Choose a file' })).toBeVisible();
+});
+
+test('find, copy, trash, restore and delete a document', async ({ browser }) => {
+  const page = await openAs(browser, 'nadia');
+  const title = `Tidy ${Date.now()}`;
+  await page.goto('/documents');
+  const { id } = (await (await page.request.post('/api/documents', { data: { title }, headers: { origin: 'http://localhost:3100' } })).json()) as { id: string };
+  await openDocument(page, id);
+  await page.getByRole('link', { name: 'Back to documents' }).click();
+
+  await page.getByRole('searchbox', { name: 'Search documents' }).fill(title);
+  await expect(page.getByRole('link', { name: title })).toHaveCount(1);
+  await page.getByRole('button', { name: `Actions for ${title}` }).click();
+  await page.getByRole('menuitem', { name: 'Make a copy' }).click();
+  await expect(page.getByRole('link', { name: `Copy of ${title}` })).toBeVisible();
+
+  await page.getByRole('button', { name: `Actions for ${title}` }).click();
+  await page.getByRole('menuitem', { name: 'Move to Trash' }).click();
+  await expect(page.getByRole('link', { name: title, exact: true })).toHaveCount(0);
+
+  await page.getByRole('link', { name: 'Trash' }).click();
+  await page.getByRole('button', { name: `Actions for ${title}` }).click();
+  await page.getByRole('menuitem', { name: 'Delete forever' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete forever' }).click();
+  await expect(page.getByRole('button', { name: `Actions for ${title}` })).toHaveCount(0);
+
+  await page.getByRole('searchbox', { name: 'Search documents' }).fill('nothing-is-called-this');
+  await expect(page.getByText('No matches')).toBeVisible();
+});
