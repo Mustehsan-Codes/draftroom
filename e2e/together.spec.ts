@@ -18,6 +18,8 @@ test('two people on different servers type at once and end with the same text', 
   await text(nadia).click();
   await nadia.keyboard.type('Nadia starts.');
   await nadia.keyboard.press('Enter');
+  // The new paragraph must have arrived too, or Tom would start in the first one.
+  await expect(text(tom).locator('p')).toHaveCount(2);
   await expect(text(tom)).toContainText('Nadia starts.');
   await expect(tom.getByLabel('Nadia Rahman is here')).toBeVisible();
 
@@ -135,14 +137,14 @@ test('an earlier version can be opened and restored for everyone', async ({ brow
   await nadia.keyboard.press('Control+A');
   await nadia.keyboard.type('Everything was replaced.');
   await saved(nadia);
-  await expect(text(tom)).toHaveText('Everything was replaced.');
+  await expect.poll(() => words(tom)).toBe('Everything was replaced.');
 
   await nadia.getByRole('button', { name: /1\. Saved version/ }).click();
   await expect(nadia.getByLabel('Text of this version')).toHaveText('Keep this line.');
   await nadia.getByRole('button', { name: 'Restore this version' }).click();
   await nadia.getByRole('button', { name: 'Restore', exact: true }).click();
-  await expect(text(nadia)).toHaveText('Keep this line.');
-  await expect(text(tom)).toHaveText('Keep this line.');
+  await expect.poll(() => words(nadia)).toBe('Keep this line.');
+  await expect.poll(() => words(tom)).toBe('Keep this line.');
   await expect(nadia.getByRole('button', { name: /3\. Restored from version 1/ })).toBeVisible();
   await expect(nadia.getByRole('button', { name: /2\. Automatic save point/ })).toBeVisible();
 
