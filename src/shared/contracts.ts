@@ -12,11 +12,16 @@ const commentBody = z.string().trim().min(1, 'Write something first.').max(LIMIT
 export const DOCUMENT_VIEWS = ['all', 'mine', 'shared', 'trash'] as const;
 export type DocumentView = (typeof DOCUMENT_VIEWS)[number];
 
+export const DOCUMENT_SORTS = ['edited', 'created', 'title'] as const;
+export type DocumentSort = (typeof DOCUMENT_SORTS)[number];
+
 export const listDocumentsInput = z.object({
   view: z.enum(DOCUMENT_VIEWS).default('all'),
   search: z.string().trim().max(200).default(''),
-  cursor: z.string().regex(/^\d+\.[0-9a-f-]{36}$/).optional(),
-});
+  sort: z.enum(DOCUMENT_SORTS).default('edited'),
+  /** Where the previous page ended: the value it was sorted by, a dot, and the document's id. */
+  cursor: z.string().max(1000).regex(/\.[0-9a-f-]{36}$/).optional(),
+}).refine(({ sort, cursor }) => !cursor || sort === 'title' || /^\d{1,15}\./.test(cursor), { path: ['cursor'], message: 'This page marker is not valid.' });
 export const createDocumentInput = z.object({ title: title.default('Untitled document') });
 export const renameDocumentInput = z.object({ title });
 

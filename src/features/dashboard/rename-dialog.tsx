@@ -38,12 +38,12 @@ export function RenameDialog({ document, onClose, onRenamed }: RenameDialogProps
 
   return (
     <Dialog open onOpenChange={onClose} title="Rename document">
-      <form onSubmit={(event) => void submit(event)} className="mt-4">
+      <form onSubmit={(event) => void submit(event)} className="mt-5">
         <Field
           label="Title" value={title} maxLength={LIMITS.title} error={error || undefined} autoFocus
           onFocus={(event) => event.target.select()} onChange={(event) => setTitle(event.target.value)}
         />
-        <div className="mt-5 flex justify-end gap-2">
+        <div className="mt-6 flex justify-end gap-2">
           <Button onClick={onClose}>Cancel</Button>
           <Button type="submit" variant="primary" busy={busy}>Rename</Button>
         </div>

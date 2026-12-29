@@ -9,24 +9,37 @@ import { signOut } from '@/features/auth/client';
 import { cn } from '@/lib/cn';
 import type { DocumentView, PersonWithEmail } from '@/shared/contracts';
 
-export const VIEW_TITLES: Record<DocumentView, string> = {
-  all: 'All documents',
-  mine: 'My documents',
-  shared: 'Shared with me',
-  trash: 'Trash',
-};
-const ICONS: Record<DocumentView, LucideIcon> = { all: Files, mine: FileText, shared: Users, trash: Trash2 };
+interface ViewInfo {
+  title: string;
+  /** For the tab bar on phones, where there is room for one word. */
+  short: string;
+  text: string;
+  icon: LucideIcon;
+}
 
-export function AccountMenu({ user }: { user: PersonWithEmail }) {
+export const VIEWS: Record<DocumentView, ViewInfo> = {
+  all: { title: 'All documents', short: 'All', text: 'Everything you own and everything shared with you.', icon: Files },
+  mine: { title: 'My documents', short: 'Mine', text: 'Documents you own. Only people you add can open them.', icon: FileText },
+  shared: { title: 'Shared with me', short: 'Shared', text: 'Documents other people have given you access to.', icon: Users },
+  trash: { title: 'Trash', short: 'Trash', text: 'Hidden from everyone but you. Restoring a document brings its sharing back.', icon: Trash2 },
+};
+
+export function AccountMenu({ user, compact = false }: { user: PersonWithEmail; compact?: boolean }) {
   return (
     <Menu
+      align={compact ? 'end' : 'start'}
       trigger={
-        <button type="button" aria-label={`Account: ${user.name}`} className="flex min-h-11 items-center gap-2.5 rounded-control px-1.5 text-left hover:bg-ink/7">
-          <Avatar name={user.name} color={user.color} size={30} />
-          <span className="hidden min-w-0 md:block">
-            <span className="block truncate text-sm font-medium">{user.name}</span>
-            <span className="block truncate text-xs text-pencil">{user.email}</span>
-          </span>
+        <button
+          type="button" aria-label={`Account: ${user.name}`}
+          className={cn('flex shrink-0 items-center gap-3 text-left transition-colors hover:bg-ink/7', compact ? 'rounded-full p-1' : 'min-h-13 w-full rounded-control px-2')}
+        >
+          <Avatar name={user.name} color={user.color} size={32} />
+          {!compact && (
+            <span className="min-w-0">
+              <span className="block truncate text-sm font-medium">{user.name}</span>
+              <span className="block truncate text-xs text-pencil">{user.email}</span>
+            </span>
+          )}
         </button>
       }
     >
@@ -36,17 +49,20 @@ export function AccountMenu({ user }: { user: PersonWithEmail }) {
   );
 }
 
-/** A column on wide screens; a top bar with tabs on narrow ones. */
+/** A column on wide screens. On phones, a bar with the account on top and the views as tabs within thumb reach. */
 export function Sidebar({ user, view }: { user: PersonWithEmail; view: DocumentView }) {
   return (
-    <header className="border-b border-rule bg-rail md:sticky md:top-0 md:flex md:h-dvh md:w-60 md:shrink-0 md:flex-col md:border-r md:border-b-0">
-      <div className="flex items-center justify-between px-4 pt-3 md:px-5 md:pt-6">
+    <header className="md:sticky md:top-0 md:flex md:h-dvh md:w-64 md:shrink-0 md:flex-col md:border-r md:border-rule md:bg-rail">
+      <div className="flex items-center justify-between px-4 pt-3 md:px-6 md:pt-6">
         <Link href="/documents" className="rounded-control"><Brand /></Link>
-        <div className="md:hidden"><AccountMenu user={user} /></div>
+        <div className="md:hidden"><AccountMenu user={user} compact /></div>
       </div>
-      <nav aria-label="Documents" className="mt-2 flex gap-1 overflow-x-auto px-3 pb-2 md:mt-7 md:flex-col md:pb-0">
-        {(Object.keys(VIEW_TITLES) as DocumentView[]).map((name) => {
-          const Icon = ICONS[name];
+      <nav
+        aria-label="Documents"
+        className="max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-20 max-md:grid max-md:grid-cols-4 max-md:border-t max-md:border-rule max-md:bg-page max-md:px-2 max-md:pt-1.5 max-md:pb-[max(0.4rem,env(safe-area-inset-bottom))] md:mt-8 md:flex md:flex-col md:gap-1 md:px-3"
+      >
+        {(Object.keys(VIEWS) as DocumentView[]).map((name) => {
+          const { title, short, icon: Icon } = VIEWS[name];
           const current = name === view;
           return (
             <Link
@@ -54,16 +70,18 @@ export function Sidebar({ user, view }: { user: PersonWithEmail; view: DocumentV
               href={name === 'all' ? '/documents' : `/documents?view=${name}`}
               aria-current={current ? 'page' : undefined}
               className={cn(
-                'flex min-h-10 shrink-0 items-center gap-2.5 rounded-control px-3 text-sm whitespace-nowrap',
-                current ? 'bg-green-wash font-semibold text-green-deep' : 'hover:bg-ink/6',
+                'flex items-center rounded-control transition-colors max-md:min-h-13 max-md:flex-col max-md:justify-center max-md:gap-0.5 max-md:text-xs md:min-h-10 md:gap-3 md:px-3 md:text-sm',
+                current ? 'font-semibold text-green-deep md:bg-green-wash' : 'text-pencil hover:text-ink md:text-ink md:hover:bg-ink/6',
               )}
             >
-              <Icon size={17} aria-hidden /> {VIEW_TITLES[name]}
+              <Icon size={19} strokeWidth={current ? 2.25 : 2} aria-hidden />
+              <span className="md:hidden">{short}</span>
+              <span className="max-md:hidden">{title}</span>
             </Link>
           );
         })}
       </nav>
-      <div className="mt-auto hidden p-3 md:block"><AccountMenu user={user} /></div>
+      <div className="mt-auto hidden border-t border-rule p-3 md:block"><AccountMenu user={user} /></div>
     </header>
   );
 }

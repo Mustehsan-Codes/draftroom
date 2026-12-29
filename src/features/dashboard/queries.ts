@@ -1,12 +1,12 @@
 import { keepPreviousData, useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
-import type { DocumentPage, DocumentView } from '@/shared/contracts';
+import type { DocumentPage, DocumentSort, DocumentView } from '@/shared/contracts';
 
-export function useDocuments(view: DocumentView, search: string) {
+export function useDocuments(view: DocumentView, search: string, sort: DocumentSort) {
   return useInfiniteQuery({
-    queryKey: ['documents', view, search],
+    queryKey: ['documents', view, search, sort],
     queryFn: ({ pageParam }) => {
-      const query = new URLSearchParams({ view, ...(search && { search }), ...(pageParam && { cursor: pageParam }) });
+      const query = new URLSearchParams({ view, sort, ...(search && { search }), ...(pageParam && { cursor: pageParam }) });
       return api<DocumentPage>(`/api/documents?${query}`);
     },
     initialPageParam: '',

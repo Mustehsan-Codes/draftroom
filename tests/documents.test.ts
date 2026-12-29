@@ -85,6 +85,26 @@ describe('lists and search', () => {
     expect([first.items.length, second.items.length, second.nextCursor]).toEqual([24, 6, null]);
     expect(new Set([...first.items, ...second.items].map((item) => item.id)).size).toBe(30);
   });
+
+  test('sorts by title or by creation date across pages', async () => {
+    const librarian = await newUser('Lena Librarian');
+    const titles = Array.from({ length: 27 }, (_, index) => `${index % 2 ? 'Report' : 'report'} v1.${String((index * 7) % 27).padStart(2, '0')}`);
+    for (const title of titles) await createDocument(database, { ownerId: librarian.id, title });
+    const all = async (sort: string) => {
+      const found: string[] = [];
+      for (let cursor: string | null = ''; cursor !== null;) {
+        const query: string = `?${new URLSearchParams({ sort, ...(cursor && { cursor }) })}`;
+        const { body } = await librarian.call<DocumentPage>(documentsRoute.GET, 'GET', { query });
+        found.push(...body.items.map((item) => item.title));
+        cursor = body.nextCursor;
+      }
+      return found;
+    };
+    expect(await all('title')).toEqual([...titles].sort((a, b) => (a.toLowerCase() < b.toLowerCase() ? -1 : 1)));
+    expect((await all('created')).toSorted()).toEqual(titles.toSorted());
+    const wrong = { query: `?cursor=not-a-date.${crypto.randomUUID()}` };
+    expect((await librarian.call(documentsRoute.GET, 'GET', wrong)).status).toBe(422);
+  });
 });
 
 describe('saving', () => {
