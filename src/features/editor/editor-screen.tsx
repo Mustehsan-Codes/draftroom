@@ -5,7 +5,7 @@ import { Extension } from '@tiptap/core';
 import { Collaboration } from '@tiptap/extension-collaboration';
 import { CollaborationCaret } from '@tiptap/extension-collaboration-caret';
 import { Placeholder } from '@tiptap/extensions';
-import { EditorContent, useEditor, type Editor } from '@tiptap/react';
+import { useEditor, type Editor } from '@tiptap/react';
 import { Eye, Lock, MessageSquareText, TriangleAlert } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
@@ -24,6 +24,7 @@ import { can } from '@/shared/policy';
 import { PRODUCT } from '@/shared/product';
 import { DocumentSession, httpTransport } from './document-session';
 import { EditorHeader } from './editor-header';
+import { Pages, type Place } from './pages';
 import { rangeOf, ReviewMarks, showMarks, textSource, type ReviewMark } from './review-marks';
 import { SelectionToolbar } from './selection-toolbar';
 import { SidePanel, type Panel } from './side-panel';
@@ -74,6 +75,7 @@ export function EditorScreen({ user, document: initial, seq, update }: EditorScr
   const [draft, setDraft] = useState<Draft | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
+  const [place, setPlace] = useState<Place | null>(null);
 
   const editor = useEditor({
     extensions: [
@@ -90,7 +92,7 @@ export function EditorScreen({ user, document: initial, seq, update }: EditorScr
       }),
     ],
     editable: canEdit,
-    editorProps: { attributes: { class: 'document min-h-[55dvh]', role: 'textbox', 'aria-multiline': 'true', 'aria-label': 'Document text' } },
+    editorProps: { attributes: { class: 'document min-h-(--text-height,55dvh)', role: 'textbox', 'aria-multiline': 'true', 'aria-label': 'Document text' } },
     shouldRerenderOnTransaction: false,
     // Safe because this screen is only ever rendered in a browser (see editor-loader).
     immediatelyRender: true,
@@ -146,11 +148,7 @@ export function EditorScreen({ user, document: initial, seq, update }: EditorScr
           <div className="mx-2 flex shrink-0 justify-center sm:mx-4">
             {canEdit ? <Toolbar editor={editor} /> : <ReadOnlyNote refused={state.refused} canComment={canComment} />}
           </div>
-          <main className="min-h-0 flex-1 overflow-y-auto scroll-smooth sm:mask-t-from-[calc(100%-1rem)] sm:px-4">
-            <div className="mx-auto min-h-full max-w-[50rem] bg-page px-5 py-8 sm:my-4 sm:min-h-[calc(100%-2rem)] sm:rounded-panel sm:px-18 sm:py-16 sm:shadow-page">
-              <EditorContent editor={editor} />
-            </div>
-          </main>
+          <Pages editor={editor} onPlace={setPlace} />
         </div>
         {panel === 'review' && canComment && (
           <SidePanel title="Review" onClose={() => setPanel(null)}>
@@ -167,7 +165,7 @@ export function EditorScreen({ user, document: initial, seq, update }: EditorScr
         )}
       </div>
 
-      <StatusBar editor={editor} live={state.live} />
+      <StatusBar editor={editor} live={state.live} place={place} />
       {canComment && <SelectionToolbar editor={editor} canEdit={canEdit} onComment={() => startDraft('comment')} onSuggest={() => startDraft('suggestion')} />}
       {sharing && <ShareDialog document={{ id, title: detail.title, role: state.role }} userId={user.id} onClose={() => setSharing(false)} />}
     </div>

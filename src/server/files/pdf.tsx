@@ -3,6 +3,7 @@ import { Document, Font, Link, Page, renderToBuffer, StyleSheet, Text, View } fr
 import type { JSONContent } from '@tiptap/core';
 import type { ReactNode } from 'react';
 import { isSafeLink } from '@/shared/editor-schema';
+import { A4 } from '@/shared/page';
 import { PRODUCT } from '@/shared/product';
 
 const font = (name: string) => path.join(process.cwd(), 'assets', 'fonts', `Literata-${name}.ttf`);
@@ -19,19 +20,23 @@ Font.register({
 // Words stay whole at the end of a line, as they do in the editor.
 Font.registerHyphenationCallback((word) => [word]);
 
+/** The sizes are those of `.document` in globals.css, where 1px is 0.75pt. Here the margins of two blocks add up; there the larger one counts. */
+const MARGIN = A4.margin * 0.75;
+
 const styles = StyleSheet.create({
-  page: { fontFamily: 'Literata', fontSize: 11, lineHeight: 1.5, color: '#1b2420', paddingTop: 64, paddingBottom: 72, paddingHorizontal: 68 },
-  block: { marginBottom: 8 },
-  h1: { fontSize: 21, fontWeight: 700, lineHeight: 1.25, marginTop: 14, marginBottom: 8 },
-  h2: { fontSize: 16, fontWeight: 700, lineHeight: 1.3, marginTop: 12, marginBottom: 6 },
-  h3: { fontSize: 13, fontWeight: 700, lineHeight: 1.35, marginTop: 10, marginBottom: 5 },
+  page: { fontFamily: 'Literata', fontSize: 12, lineHeight: 1.6, color: '#1b2420', padding: MARGIN },
+  block: { marginBottom: 9 },
+  list: { marginBottom: 6 },
+  h1: { fontSize: 21, fontWeight: 700, lineHeight: 1.25, marginTop: 12, marginBottom: 7.5 },
+  h2: { fontSize: 16.5, fontWeight: 700, lineHeight: 1.3, marginTop: 9, marginBottom: 6 },
+  h3: { fontSize: 13.5, fontWeight: 700, lineHeight: 1.35, marginTop: 6, marginBottom: 4.5 },
   item: { flexDirection: 'row' },
-  marker: { width: 22 },
+  marker: { width: 18 },
   itemText: { flex: 1 },
-  quote: { marginBottom: 8, paddingLeft: 12, borderLeftWidth: 2, borderLeftColor: '#c7cfca', color: '#55615b' },
-  codeBlock: { marginBottom: 8, padding: 10, backgroundColor: '#f5f6f5', fontFamily: ['Courier', 'Literata'], fontSize: 9.5 },
-  rule: { marginVertical: 12, borderBottomWidth: 1, borderBottomColor: '#d5dad7' },
-  footer: { position: 'absolute', bottom: 34, left: 68, right: 68, flexDirection: 'row', justifyContent: 'space-between', fontSize: 8.5, color: '#55615b' },
+  quote: { paddingLeft: 12, borderLeftWidth: 2, borderLeftColor: '#c7cfca', color: '#55615b' },
+  codeBlock: { marginBottom: 9, paddingVertical: 10.5, paddingHorizontal: 12, backgroundColor: '#f5f6f5', fontFamily: ['Courier', 'Literata'], fontSize: 9.75, lineHeight: 1.55 },
+  rule: { marginTop: 9, marginBottom: 18, borderBottomWidth: 1, borderBottomColor: '#d5dad7' },
+  footer: { position: 'absolute', bottom: MARGIN / 2 - 6, left: MARGIN, right: MARGIN, flexDirection: 'row', justifyContent: 'space-between', fontSize: 8.5, color: '#55615b' },
   footerTitle: { flex: 1, paddingRight: 24, maxLines: 1, textOverflow: 'ellipsis' },
 });
 
@@ -40,7 +45,7 @@ const markStyles = StyleSheet.create({
   italic: { fontStyle: 'italic' },
   underline: { textDecoration: 'underline' },
   strike: { textDecoration: 'line-through' },
-  code: { fontFamily: ['Courier', 'Literata'], fontSize: 10 },
+  code: { fontFamily: ['Courier', 'Literata'], fontSize: 10.5 },
   link: { color: '#1f5c4a', textDecoration: 'underline' },
 });
 
@@ -62,7 +67,7 @@ const alignment = (node: JSONContent) => ({ textAlign: (node.attrs?.textAlign as
 function List({ node }: { node: JSONContent }) {
   const first = Number(node.attrs?.start ?? 1);
   return (
-    <View style={styles.block}>
+    <View style={styles.list}>
       {node.content?.map((item, index) => (
         <View key={index} style={styles.item}>
           <Text style={styles.marker}>{node.type === 'orderedList' ? `${first + index}.` : '•'}</Text>
@@ -83,7 +88,7 @@ function Block({ node, tight }: { node: JSONContent; tight: boolean }) {
     case 'blockquote': return <View style={styles.quote}><Blocks nodes={node.content} /></View>;
     case 'codeBlock': return <Text style={styles.codeBlock}>{node.content?.map((child) => child.text).join('') || ' '}</Text>;
     case 'horizontalRule': return <View style={styles.rule} />;
-    default: return <Text style={[tight ? { marginBottom: 2 } : styles.block, alignment(node)]}>{inline(node.content)}</Text>;
+    default: return <Text style={[tight ? { marginBottom: 3 } : styles.block, alignment(node)]}>{inline(node.content)}</Text>;
   }
 }
 
@@ -97,7 +102,7 @@ export async function renderPdf(title: string, content: JSONContent): Promise<Ui
         <Blocks nodes={content.content} />
         <View style={styles.footer} fixed>
           <Text style={styles.footerTitle}>{title}</Text>
-          <Text render={({ pageNumber, totalPages }) => `${pageNumber} of ${totalPages}`} />
+          <Text render={({ pageNumber, totalPages }) => `Page ${pageNumber} of ${totalPages}`} />
         </View>
       </Page>
     </Document>,
