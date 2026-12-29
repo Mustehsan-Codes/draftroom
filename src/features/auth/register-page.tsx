@@ -6,8 +6,10 @@ import { Field, FormError } from '@/components/ui/field';
 import { AuthLayout } from './auth-layout';
 import { checkForm, MIN_PASSWORD, useProblems } from './check-form';
 import { register } from './client';
+import { useEnter } from './use-enter';
 
 export function RegisterPage({ returnTo }: { returnTo: string }) {
+  const enterApp = useEnter(returnTo);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const { problems, onInput, passes } = useProblems();
@@ -25,7 +27,7 @@ export function RegisterPage({ returnTo }: { returnTo: string }) {
       setBusy(false);
       return;
     }
-    window.location.assign(returnTo);
+    enterApp();
   };
 
   return (

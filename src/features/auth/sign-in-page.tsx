@@ -11,8 +11,10 @@ import { DEMO_PASSWORD, DEMO_PEOPLE } from '@/shared/product';
 import { AuthLayout } from './auth-layout';
 import { checkForm, useProblems } from './check-form';
 import { signIn } from './client';
+import { useEnter } from './use-enter';
 
 export function SignInPage({ returnTo }: { returnTo: string }) {
+  const enterApp = useEnter(returnTo);
   const [busyWith, setBusyWith] = useState('');
   const [error, setError] = useState('');
   const { problems, onInput, passes } = useProblems();
@@ -26,7 +28,7 @@ export function SignInPage({ returnTo }: { returnTo: string }) {
       setBusyWith('');
       return;
     }
-    window.location.assign(returnTo);
+    enterApp();
   };
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
