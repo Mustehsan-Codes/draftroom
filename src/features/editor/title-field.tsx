@@ -15,7 +15,7 @@ interface TitleFieldProps {
 
 export function TitleField({ documentId, title, canRename, onRenamed }: TitleFieldProps) {
   const [draft, setDraft] = useState<string | null>(null);
-  if (!canRename) return <h1 className="truncate px-2 font-semibold" title={title}>{title}</h1>;
+  if (!canRename) return <h1 className="max-w-full truncate px-2 text-[1.0625rem] font-semibold tracking-tight" title={title}>{title}</h1>;
 
   const commit = async () => {
     const next = draft?.trim();
@@ -33,7 +33,7 @@ export function TitleField({ documentId, title, canRename, onRenamed }: TitleFie
   };
 
   return (
-    <h1 className="min-w-0">
+    <h1 className="max-w-full min-w-0">
       <input
         aria-label="Document title" value={draft ?? title} maxLength={LIMITS.title}
         onChange={(event) => setDraft(event.target.value)}
@@ -42,7 +42,7 @@ export function TitleField({ documentId, title, canRename, onRenamed }: TitleFie
           if (event.key === 'Enter') event.currentTarget.blur();
           if (event.key === 'Escape') setDraft(null);
         }}
-        className="field-sizing-content h-9 max-w-full min-w-24 truncate rounded-control border border-transparent bg-transparent px-2 font-semibold hover:border-rule focus:border-rule focus:bg-page"
+        className="field-sizing-content block h-8 max-w-full min-w-24 truncate rounded-lg border border-transparent bg-transparent px-2 text-[1.0625rem] font-semibold tracking-tight transition-colors hover:border-rule focus:border-rule focus:bg-page lg:h-9"
       />
     </h1>
   );

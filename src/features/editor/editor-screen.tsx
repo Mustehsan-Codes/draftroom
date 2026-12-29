@@ -5,31 +5,29 @@ import { Extension } from '@tiptap/core';
 import { Collaboration } from '@tiptap/extension-collaboration';
 import { CollaborationCaret } from '@tiptap/extension-collaboration-caret';
 import { Placeholder } from '@tiptap/extensions';
-import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/react';
-import { ArrowLeft, Eye, History, MessageSquareText, UserPlus, X } from 'lucide-react';
+import { EditorContent, useEditor, type Editor } from '@tiptap/react';
+import { Eye, Lock, MessageSquareText, TriangleAlert } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { Button } from '@/components/ui/button';
-import { IconButton } from '@/components/ui/icon-button';
-import { ExportMenu } from '@/features/files/export-menu';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { NoticePage } from '@/components/notice';
+import { linkButton } from '@/components/ui/button';
 import { useReview } from '@/features/review/queries';
 import { ReviewPanel, type Draft } from '@/features/review/review-panel';
 import { ShareDialog } from '@/features/sharing/share-dialog';
 import { HistoryPanel } from '@/features/versions/history-panel';
 import { api } from '@/lib/api';
 import { fromBase64 } from '@/lib/base64';
-import { cn } from '@/lib/cn';
 import { anchorAt } from '@/shared/anchors';
 import type { DocumentDetail, PersonWithEmail } from '@/shared/contracts';
 import { documentExtensions, TEXT_FIELD } from '@/shared/editor-schema';
 import { can } from '@/shared/policy';
 import { PRODUCT } from '@/shared/product';
-import { DocumentSession, httpTransport, type SessionState } from './document-session';
-import { PeopleHere } from './people-here';
+import { DocumentSession, httpTransport } from './document-session';
+import { EditorHeader } from './editor-header';
 import { rangeOf, ReviewMarks, showMarks, textSource, type ReviewMark } from './review-marks';
-import { SaveStatus } from './save-status';
 import { SelectionToolbar } from './selection-toolbar';
-import { TitleField } from './title-field';
+import { SidePanel, type Panel } from './side-panel';
+import { StatusBar } from './status-bar';
 import { clearFormatting, Toolbar } from './toolbar';
 
 interface EditorScreenProps {
@@ -72,7 +70,7 @@ export function EditorScreen({ user, document: initial, seq, update }: EditorScr
 
   const canEdit = can(state.role, 'edit') && !state.refused;
   const canComment = can(state.role, 'comment');
-  const [panel, setPanel] = useState<'review' | 'history' | null>(null);
+  const [panel, setPanel] = useState<Panel | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
@@ -82,7 +80,7 @@ export function EditorScreen({ user, document: initial, seq, update }: EditorScr
       ...documentExtensions,
       Collaboration.configure({ document: session.doc, field: TEXT_FIELD }),
       CollaborationCaret.configure({ provider: session, user: { name: user.name, color: user.color } }),
-      Placeholder.configure({ placeholder: 'Start writing…' }),
+      Placeholder.configure({ placeholder: canEdit ? 'Start writing…' : 'Nothing has been written here yet.' }),
       ClearFormattingShortcut,
       ReviewMarks.configure({
         onOpen: (markId) => {
@@ -92,7 +90,7 @@ export function EditorScreen({ user, document: initial, seq, update }: EditorScr
       }),
     ],
     editable: canEdit,
-    editorProps: { attributes: { class: 'document min-h-[60dvh]', role: 'textbox', 'aria-multiline': 'true', 'aria-label': 'Document text' } },
+    editorProps: { attributes: { class: 'document min-h-[55dvh]', role: 'textbox', 'aria-multiline': 'true', 'aria-label': 'Document text' } },
     shouldRerenderOnTransaction: false,
     // Safe because this screen is only ever rendered in a browser (see editor-loader).
     immediatelyRender: true,
@@ -135,55 +133,36 @@ export function EditorScreen({ user, document: initial, seq, update }: EditorScr
   };
 
   if (state.role === null) return <AccessRemoved title={detail.title} />;
-  const openCount = marks.length;
 
   return (
-    <div className="flex h-dvh flex-col">
-      <header className="flex h-14 shrink-0 items-center gap-1.5 border-b border-rule bg-rail px-2 sm:px-3">
-        <Link href="/documents" aria-label="Back to documents" className="inline-grid size-9 shrink-0 place-items-center rounded-control hover:bg-ink/7">
-          <ArrowLeft size={18} aria-hidden />
-        </Link>
-        <div className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-center sm:gap-2">
-          <TitleField documentId={id} title={detail.title} canRename={can(state.role, 'rename')} onRenamed={() => void client.invalidateQueries({ queryKey: ['document', id] })} />
-          {can(initial.role, 'edit') || canEdit
-            ? <div className="min-w-0 px-2 sm:px-0"><SaveStatus session={state} onRetry={session.retry} /></div>
-            : null}
-        </div>
-        <PeopleHere tabs={state.people} userId={user.id} />
-        <ExportMenu documentId={id} attachments={detail.attachments} beforeExport={session.retry} />
-        {can(state.role, 'viewHistory') && (
-          <IconButton icon={History} label="Version history" pressed={panel === 'history'} onClick={() => setPanel(panel === 'history' ? null : 'history')} />
-        )}
-        {canComment && (
-          <span className="relative">
-            <IconButton icon={MessageSquareText} label={openCount > 0 ? `Review, ${openCount} open` : 'Review'} pressed={panel === 'review'} onClick={() => setPanel(panel === 'review' ? null : 'review')} />
-            {openCount > 0 && <span aria-hidden className="pointer-events-none absolute top-0 right-0 grid min-w-4.5 place-items-center rounded-full bg-marker px-1 text-[0.6875rem] font-bold text-ink">{openCount}</span>}
-          </span>
-        )}
-        <Button variant="primary" onClick={() => setSharing(true)}><UserPlus size={17} aria-hidden /><span className="hidden sm:inline">Share</span><span className="sr-only sm:hidden">Share</span></Button>
-      </header>
-
-      {canEdit
-        ? <div className="shrink-0 border-b border-rule bg-rail"><Toolbar editor={editor} /></div>
-        : <ReadOnlyNote refused={state.refused} canComment={canComment} />}
-
+    <div className="flex h-dvh flex-col max-sm:bg-page">
+      <EditorHeader
+        user={user} document={detail} role={state.role} session={state} showSaving={can(initial.role, 'edit') || canEdit} openCount={marks.length}
+        panel={panel} onPanel={setPanel} onShare={() => setSharing(true)} onRetry={session.retry} settle={session.settle}
+        onRenamed={() => void client.invalidateQueries({ queryKey: ['document', id] })}
+      />
       <div className="flex min-h-0 flex-1">
-        <main className="min-w-0 flex-1 overflow-y-auto scroll-smooth">
-          <div className="mx-auto my-0 min-h-full max-w-[760px] bg-page px-5 py-8 sm:my-8 sm:min-h-[80dvh] sm:rounded-sm sm:px-14 sm:py-14 sm:shadow-page">
-            <EditorContent editor={editor} />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <div className="mx-2 flex shrink-0 justify-center sm:mx-4">
+            {canEdit ? <Toolbar editor={editor} /> : <ReadOnlyNote refused={state.refused} canComment={canComment} />}
           </div>
-        </main>
-        {panel && (
-          <SidePanel title={panel === 'review' ? 'Review' : 'Version history'} onClose={() => setPanel(null)}>
-            {panel === 'review' && canComment && (
-              <ReviewPanel
-                documentId={id} userId={user.id} role={state.role} comments={comments} suggestions={suggestions}
-                draft={draft} onDraft={setDraft} activeId={activeId} onActivate={activate}
-              />
-            )}
-            {panel === 'history' && can(state.role, 'viewHistory') && (
-              <HistoryPanel documentId={id} canRestore={can(state.role, 'restoreVersion')} beforeSave={session.settle} />
-            )}
+          <main className="min-h-0 flex-1 overflow-y-auto scroll-smooth sm:mask-t-from-[calc(100%-1rem)] sm:px-4">
+            <div className="mx-auto min-h-full max-w-[50rem] bg-page px-5 py-8 sm:my-4 sm:min-h-[calc(100%-2rem)] sm:rounded-panel sm:px-18 sm:py-16 sm:shadow-page">
+              <EditorContent editor={editor} />
+            </div>
+          </main>
+        </div>
+        {panel === 'review' && canComment && (
+          <SidePanel title="Review" onClose={() => setPanel(null)}>
+            <ReviewPanel
+              documentId={id} userId={user.id} role={state.role} comments={comments} suggestions={suggestions}
+              draft={draft} onDraft={setDraft} activeId={activeId} onActivate={activate}
+            />
+          </SidePanel>
+        )}
+        {panel === 'history' && can(state.role, 'viewHistory') && (
+          <SidePanel title="Version history" onClose={() => setPanel(null)}>
+            <HistoryPanel documentId={id} canRestore={can(state.role, 'restoreVersion')} beforeSave={session.settle} />
           </SidePanel>
         )}
       </div>
@@ -195,60 +174,25 @@ export function EditorScreen({ user, document: initial, seq, update }: EditorScr
   );
 }
 
-/** Beside the page on wide screens, over the bottom of it on narrow ones. */
-function SidePanel({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
-  return (
-    <aside
-      aria-label={title}
-      className="fixed inset-x-0 bottom-0 z-20 flex h-[62dvh] flex-col rounded-t-panel border-t border-rule bg-rail shadow-float lg:static lg:h-auto lg:w-88 lg:shrink-0 lg:rounded-none lg:border-t-0 lg:border-l lg:shadow-none"
-    >
-      <div className="flex items-center justify-between border-b border-rule py-1.5 pr-1.5 pl-4">
-        <h2 className="font-semibold">{title}</h2>
-        <IconButton icon={X} label={`Close ${title.toLowerCase()}`} onClick={onClose} />
-      </div>
-      <div className="min-h-0 flex-1">{children}</div>
-    </aside>
-  );
-}
-
 function ReadOnlyNote({ refused, canComment }: { refused: boolean; canComment: boolean }) {
+  const Icon = refused ? TriangleAlert : canComment ? MessageSquareText : Eye;
   return (
-    <p className="flex shrink-0 flex-wrap items-center gap-2 border-b border-rule bg-green-wash px-4 py-2 text-sm text-green-deep" role="status">
-      <Eye size={16} aria-hidden />
-      {refused ? 'Your role changed, so your last changes weren’t saved.'
-        : canComment ? 'You can comment and suggest changes. Select some text to start.'
-        : 'You can read and export this document.'}
-      {refused && <button type="button" className="font-semibold underline underline-offset-2" onClick={() => window.location.reload()}>Reload</button>}
-    </p>
-  );
-}
-
-const LIVE_LABELS: Record<SessionState['live'], string> = { connecting: 'Connecting…', live: 'Live', reconnecting: 'Reconnecting…' };
-
-function StatusBar({ editor, live }: { editor: Editor; live: SessionState['live'] }) {
-  const { words, characters } = useEditorState({
-    editor,
-    selector: ({ editor: { state: { doc } } }) => ({
-      words: doc.textBetween(0, doc.content.size, ' ', ' ').split(/\s+/).filter(Boolean).length,
-      characters: doc.textBetween(0, doc.content.size, '', ' ').length,
-    }),
-  });
-  return (
-    <footer className="flex h-8 shrink-0 items-center justify-between gap-4 border-t border-rule bg-rail px-4 text-xs text-pencil">
-      <span>{words.toLocaleString()} {words === 1 ? 'word' : 'words'} · {characters.toLocaleString()} {characters === 1 ? 'character' : 'characters'}</span>
-      <span className="flex items-center gap-1.5" role="status" data-live={live}>
-        <span aria-hidden className={cn('size-2 rounded-full', live === 'live' ? 'bg-green' : 'bg-marker-deep')} /> {LIVE_LABELS[live]}
+    <p className="flex min-h-11 items-center gap-2.5 rounded-panel bg-green-wash px-4 py-2 text-sm text-green-deep" role="status">
+      <Icon size={17} className="shrink-0" aria-hidden />
+      <span>
+        {refused ? 'Your role changed, so your last changes weren’t saved.'
+          : canComment ? 'You can comment and suggest changes. Select some text to start.'
+          : 'You can read and export this document.'}
       </span>
-    </footer>
+      {refused && <button type="button" className="rounded-sm font-semibold underline underline-offset-2" onClick={() => window.location.reload()}>Reload</button>}
+    </p>
   );
 }
 
 function AccessRemoved({ title }: { title: string }) {
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center px-6 text-center">
-      <h1 className="text-2xl font-semibold tracking-tight">You no longer have access</h1>
-      <p className="mt-2 text-pencil">“{title}” was moved to Trash, or its owner stopped sharing it with you.</p>
-      <Link href="/documents" className="mt-6 font-medium text-green underline underline-offset-2">Go to your documents</Link>
-    </main>
+    <NoticePage icon={Lock} title="You no longer have access" text={`“${title}” was moved to Trash, or its owner stopped sharing it with you.`}>
+      <Link href="/documents" className={linkButton}>Go to your documents</Link>
+    </NoticePage>
   );
 }

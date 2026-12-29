@@ -7,6 +7,7 @@ import { Popover } from 'radix-ui';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
+import { Tooltip } from '@/components/ui/tooltip';
 import { cn } from '@/lib/cn';
 import { isSafeLink } from '@/shared/editor-schema';
 
@@ -59,14 +60,16 @@ export function LinkControl({ editor }: { editor: Editor }) {
 
   return (
     <Popover.Root open={open} onOpenChange={show}>
-      <Popover.Trigger
-        aria-label="Link" title="Link (Ctrl+K)"
-        className={cn('inline-grid size-9 shrink-0 place-items-center rounded-control', current ? 'bg-green-wash text-green-deep' : 'hover:bg-ink/7')}
-      >
-        <Link2 size={18} aria-hidden />
-      </Popover.Trigger>
+      <Tooltip label="Link (Ctrl+K)">
+        <Popover.Trigger
+          aria-label="Link"
+          className={cn('inline-grid size-9 shrink-0 place-items-center rounded-control transition-colors', current ? 'bg-green-wash text-green-deep' : 'hover:bg-ink/7 data-[state=open]:bg-ink/7')}
+        >
+          <Link2 size={18} aria-hidden />
+        </Popover.Trigger>
+      </Tooltip>
       <Popover.Portal>
-        <Popover.Content sideOffset={6} collisionPadding={8} className="z-50 w-80 rounded-panel border border-rule bg-page p-3 shadow-float">
+        <Popover.Content sideOffset={6} collisionPadding={8} className="z-50 w-84 animate-appear rounded-panel border border-rule bg-page p-4 shadow-float">
           <form onSubmit={apply}>
             <Field label="Link address" value={href} placeholder="https://" error={error || undefined} onChange={(event) => setHref(event.target.value)} />
             <div className="mt-3 flex justify-end gap-2">

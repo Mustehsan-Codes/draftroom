@@ -25,13 +25,13 @@ export function SelectionToolbar({ editor, canEdit, onComment, onSuggest }: Sele
       oneParagraph: current.state.selection.$from.sameParent(current.state.selection.$to),
     }),
   });
-  const action = 'inline-flex h-9 items-center gap-1.5 rounded-control px-2 text-sm font-medium hover:bg-ink/7 disabled:opacity-40';
+  const action = 'inline-flex h-9 items-center gap-2 rounded-control px-3 text-sm font-medium transition-colors enabled:hover:bg-ink/7 disabled:opacity-40';
   return (
     <BubbleMenu
       editor={editor}
       shouldShow={({ state, element }) => !state.selection.empty && (editor.isFocused || !editor.isEditable || element.contains(document.activeElement))}
       options={{ placement: 'top', offset: 8, flip: true, shift: { padding: 8 } }}
-      className="z-30 flex items-center gap-0.5 rounded-panel border border-rule bg-page p-1 shadow-float"
+      className="z-30 flex animate-appear items-center gap-0.5 rounded-panel border border-rule bg-page p-1.5 shadow-float"
       role="toolbar" aria-label="Selected text"
     >
       {canEdit && (

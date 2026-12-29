@@ -1,6 +1,6 @@
 'use client';
 
-import { Download, FileDown, FileText, Paperclip } from 'lucide-react';
+import { Download, EllipsisVertical, FileDown, FileText, History, Paperclip } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -22,31 +22,45 @@ async function save(path: string, fallbackName: string): Promise<string> {
   return name;
 }
 
-export function ExportMenu({ documentId, attachments, beforeExport }: { documentId: string; attachments: Attachment[]; beforeExport: () => void }) {
+interface ExportMenuProps {
+  documentId: string;
+  attachments: Attachment[];
+  /** Resolves once edits that are still waiting have been sent, so the file includes them. */
+  beforeExport: () => Promise<void>;
+  /** For phones: one "More" button that also opens the version history, when this person may see it. */
+  compact?: { onHistory?: () => void };
+}
+
+export function ExportMenu({ documentId, attachments, beforeExport, compact }: ExportMenuProps) {
   const [busy, setBusy] = useState(false);
-  const run = async (path: string, fallbackName: string) => {
+  const run = async (what: string, path: string, fallbackName: string) => {
     setBusy(true);
-    beforeExport();
+    const note = toast.loading(`Preparing ${what}…`);
     try {
-      toast.success(`Downloaded ${await save(`/api/documents/${documentId}/${path}`, fallbackName)}`);
+      await beforeExport();
+      toast.success(`Downloaded ${await save(`/api/documents/${documentId}/${path}`, fallbackName)}`, { id: note });
     } catch (error) {
-      toast.error(messageOf(error));
+      toast.error(messageOf(error), { id: note });
     } finally {
       setBusy(false);
     }
   };
   return (
     <Menu
-      trigger={<Button variant="quiet" busy={busy} aria-label="Export">{!busy && <Download size={17} aria-hidden />}<span className="hidden xl:inline">Export</span></Button>}
+      trigger={compact
+        ? <Button variant="quiet" busy={busy} aria-label="More" className="max-sm:w-10 max-sm:px-0">{!busy && <EllipsisVertical size={19} aria-hidden />}</Button>
+        : <Button variant="quiet" busy={busy} aria-label="Export" className="px-3">{!busy && <Download size={17} aria-hidden />}<span className="hidden xl:inline">Export</span></Button>}
     >
-      <MenuItem icon={FileDown} onSelect={() => void run('export?format=pdf', 'Document.pdf')}>PDF</MenuItem>
-      <MenuItem icon={FileText} onSelect={() => void run('export?format=markdown', 'Document.md')}>Markdown</MenuItem>
+      {compact?.onHistory && <><MenuItem icon={History} onSelect={compact.onHistory}>Version history</MenuItem><MenuLine /></>}
+      <MenuNote>Download as</MenuNote>
+      <MenuItem icon={FileDown} onSelect={() => void run('the PDF', 'export?format=pdf', 'Document.pdf')}>PDF</MenuItem>
+      <MenuItem icon={FileText} onSelect={() => void run('the Markdown file', 'export?format=markdown', 'Document.md')}>Markdown</MenuItem>
       {attachments.length > 0 && (
         <>
           <MenuLine />
           <MenuNote>Imported from</MenuNote>
           {attachments.map((file) => (
-            <MenuItem key={file.id} icon={Paperclip} onSelect={() => void run(`attachments/${file.id}`, file.filename)}>{file.filename}</MenuItem>
+            <MenuItem key={file.id} icon={Paperclip} onSelect={() => void run('the original file', `attachments/${file.id}`, file.filename)}>{file.filename}</MenuItem>
           ))}
         </>
       )}
