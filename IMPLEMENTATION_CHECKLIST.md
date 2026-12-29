@@ -57,6 +57,7 @@ An item is ticked only when its interface, logic, stored data and permission che
 | [x] | M | Name, content and size checked; scripts and unsafe links removed | `files.test.ts` |
 | [x] | M | Supported types stated in the interface and the README | Import dialog, [README](README.md#files) |
 | [x] | B | Original file kept and downloadable | `files.test.ts` |
+| [x] | B | Insert a file into an existing document; the original stays attached | `files.test.ts`, `access.test.ts`, `journey.spec.ts` |
 | [x] | B | Export to Markdown and PDF, safe file names, empty documents | `files.test.ts`, `journey.spec.ts` |
 
 ## Working together

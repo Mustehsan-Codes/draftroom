@@ -27,7 +27,7 @@ If you prefer to type it, the password is `draftroom-demo`. You can also registe
 4. Open "Booking relaunch: rollout plan" to see a longer document on A4 pages. Then open "Booking relaunch: project brief" as **Grace**. She can't edit, but can select text and comment or suggest a change. Nadia accepts the suggestion in the **Review** panel.
 5. Open the same document as **Luis**. He can read and export, and doesn't see comments.
 6. As Nadia, open **Version history**, look at "First draft" and restore it. Nothing is lost: the text you replaced is saved as a version too.
-7. On the documents page, select **Import** and drop in a Word file. Then export it from the editor as PDF or Markdown.
+7. On the documents page, select **Import** and drop in a Word file. In an open document, **Insert a file** in the toolbar adds one below your cursor. Then export it from the editor as PDF or Markdown.
 
 ## What it does
 
@@ -44,7 +44,7 @@ What is partial or left out, and what would come next, is in [SUBMISSION.md](SUB
 
 | | Types | Notes |
 |---|---|---|
-| Import | Word (`.docx`), Markdown (`.md`), plain text (`.txt`), up to 4 MB | Becomes a new document; the original stays downloadable from the Export menu. Pictures are left out, and each table row becomes a line of text. Old `.doc` files are not supported. |
+| Import | Word (`.docx`), Markdown (`.md`), plain text (`.txt`), up to 4 MB | Becomes a new document, or is inserted into one you have open (**Insert a file** in the toolbar). The original stays attached to the document and can be downloaded from the Export menu. Pictures are left out, and each table row becomes a line of text. Old `.doc` files are not supported. |
 | Export | PDF, Markdown | The PDF has the editor's page size, margins and text sizes. Its font covers Latin, Greek and Cyrillic scripts, but not Arabic, Hebrew or Chinese. Markdown has no text alignment, so that is lost. |
 
 ## Run it locally
@@ -71,8 +71,8 @@ npm run dev                    # http://localhost:3000
 
 | Command | What it checks |
 |---|---|
-| `npm test` | 155 unit and integration tests. They call the real API handlers against Postgres running inside the test process, so nothing needs installing. |
-| `npm run e2e` | 22 browser tests against the production build, on **two copies of the app sharing one database**. Includes accessibility scans, a phone and a server restart. |
+| `npm test` | 158 unit and integration tests. They call the real API handlers against Postgres running inside the test process, so nothing needs installing. |
+| `npm run e2e` | 23 browser tests against the production build, on **two copies of the app sharing one database**. Includes accessibility scans, a phone and a server restart. |
 | `npm run lint`, `npm run typecheck` | Code style and types |
 | `npm run measure:live -- <address>` | How long an edit takes to reach another person's screen |
 

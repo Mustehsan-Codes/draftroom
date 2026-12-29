@@ -20,7 +20,7 @@ My part was the direction: the written instructions, the review of the plan, the
 
 - **First working version of every feature in about 35 minutes** (19:55 to 20:28), including the database, permissions, import, export and live editing.
 - **Reading library source code.** The exact behavior of TipTap, Yjs and Better Auth was looked up in the installed packages instead of guessed.
-- **Tests.** 177 automated tests in one session. By hand, the permission tests alone (every role against every route) would have been cut short.
+- **Tests.** 181 automated tests in one session. By hand, the permission tests alone (every role against every route) would have been cut short.
 - **Finding rare inputs.** The Markdown import was run on 400 real README files, which nobody would do by hand.
 
 ## What was changed or rejected
@@ -43,8 +43,8 @@ My part was the direction: the written instructions, the review of the plan, the
 
 ## How it was verified
 
-- **Correctness:** 155 unit and integration tests call the real API handlers against Postgres. They cover every role and action, strangers on every route, simultaneous saves, hostile files and lost connections.
-- **Reliability:** 22 browser tests on the production build, with two copies of the app on one database. One test stops the server while someone is typing.
+- **Correctness:** 158 unit and integration tests call the real API handlers against Postgres. They cover every role and action, strangers on every route, simultaneous saves, hostile files and lost connections.
+- **Reliability:** 23 browser tests on the production build, with two copies of the app on one database. One test stops the server while someone is typing.
 - **On the public site:** the same browser tests also ran against the live app, except the one that stops a server. They showed two problems that never appeared on my computer: a click that was lost right after signing in, and an early download that held up other requests on a slow connection. Both were fixed. The last full run there was before the second fix; after it, the full set passed on the production build on my computer.
 - **Experience:** screenshots of the main screens at 1440, 820 and 390 pixels, a test that uses every formatting control, and automated accessibility scans of the main screens and dialogs.
 

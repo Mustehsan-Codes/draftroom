@@ -30,7 +30,7 @@ The source also contains `PLAN.md` (scope and order of work) and `IMPLEMENTATION
 | Create, rename, edit, save, reopen | Complete |
 | Headings, bold, italic, underline, lists, and more, on numbered A4 pages | Complete |
 | Documents list with sorting, numbered pages, and search that suggests while typing | Complete |
-| Import Word, Markdown and text files as new documents | Complete |
+| Import Word, Markdown and text files as new documents, or insert them into an existing one; the original stays attached | Complete |
 | Owner, sharing, roles, owned and shared documents kept apart | Complete |
 | Text, formatting and access stay after a reload | Complete |
 | Live editing with names and cursors | Complete |
@@ -49,7 +49,7 @@ The source also contains `PLAN.md` (scope and order of work) and `IMPLEMENTATION
 | Offline | Edits are kept and sent once the connection is back | They are lost if the page is closed before that. The browser warns first. |
 | Live updates | Text reaches others within about a second | It is a short-interval check on the server, sized for small teams |
 
-**Not built:** tables, pictures, inserting a file into a document that is already open, email invitations, password reset, public links, notifications.
+**Not built:** tables, pictures, email invitations, password reset, public links, notifications.
 
 **Not checked:** screen readers with a real user, and heavy load. The browser tests run in Chrome's engine. An earlier version also passed in Safari's engine, before the A4 pages, suggestions and numbered lists were added. Page breaks were compared in Chrome, Safari's engine and Firefox.
 
