@@ -2,11 +2,15 @@
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { EditorContent, useEditor, type JSONContent } from '@tiptap/react';
+import { BookmarkPlus, History, RotateCcw } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { Notice } from '@/components/notice';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog, Dialog } from '@/components/ui/dialog';
+import { Skeleton } from '@/components/ui/skeleton';
 import { api, messageOf } from '@/lib/api';
+import { cn } from '@/lib/cn';
 import { formatFull } from '@/lib/format';
 import type { VersionDetail, VersionSummary } from '@/shared/contracts';
 import { documentExtensions } from '@/shared/editor-schema';
@@ -51,25 +55,30 @@ export function HistoryPanel({ documentId, canRestore, beforeSave }: HistoryPane
 
   return (
     <div className="flex h-full flex-col">
-      <div className="border-b border-rule p-3">
-        <Button className="w-full" busy={saving} onClick={() => void save()}>Save a version now</Button>
-        <p className="mt-2 text-sm text-pencil">Versions are also saved every 10 minutes while someone is writing.</p>
+      <div className="border-b border-rule px-4 pb-4">
+        <Button className="w-full" busy={saving} onClick={() => void save()}>{!saving && <BookmarkPlus size={16} aria-hidden />} Save a version now</Button>
+        <p className="mt-2.5 text-sm text-pencil">Versions are also saved every 10 minutes while someone is writing.</p>
       </div>
-      <div className="flex-1 overflow-y-auto p-3">
-        {versions.isPending ? <div className="h-32 animate-pulse rounded-panel bg-ink/7" role="status" aria-label="Loading versions" />
+      <div className="flex-1 overflow-y-auto px-2 py-3">
+        {versions.isPending ? <div role="status" aria-label="Loading versions" className="space-y-3 px-2"><Skeleton className="h-14" /><Skeleton className="h-14" /><Skeleton className="h-14" /></div>
           : versions.isError ? <p className="p-2 text-sm text-red">{messageOf(versions.error)}</p>
-          : versions.data.length === 0 ? <p className="px-2 py-8 text-center text-sm text-pencil">No versions yet.</p>
+          : versions.data.length === 0 ? <div className="px-4 py-8"><Notice icon={History} title="No versions yet" text="Save one now, or keep writing and the first will be saved for you." /></div>
           : (
-            <ul className="space-y-1">
-              {versions.data.map((version) => (
-                <li key={version.number}>
-                  <button type="button" onClick={() => setOpened(version)} className="w-full rounded-control px-3 py-2 text-left hover:bg-ink/6">
-                    <span className="block font-medium">{version.number}. {describe(version)}</span>
-                    <span className="block text-sm text-pencil">{version.author.name}, {formatFull(version.createdAt)}</span>
+            <ol>
+              {versions.data.map((version, index) => (
+                <li key={version.number} className="relative">
+                  {/* The line that joins the versions, from this dot to the next. */}
+                  {index < versions.data.length - 1 && <span aria-hidden className="absolute top-7 -bottom-4 left-[1.1875rem] w-px bg-rule" />}
+                  <button type="button" onClick={() => setOpened(version)} className="flex w-full gap-3.5 rounded-control py-2.5 pr-3 pl-3.5 text-left transition-colors hover:bg-ink/5">
+                    <span aria-hidden className={cn('mt-1.75 size-2.5 shrink-0 rounded-full ring-4 ring-page', index === 0 ? 'bg-green' : 'border-2 border-pencil/50 bg-page')} />
+                    <span className="min-w-0">
+                      <span className="block font-medium wrap-anywhere">{version.number}. {describe(version)}</span>
+                      <span className="block text-sm text-pencil">{version.author.name}, {formatFull(version.createdAt)}</span>
+                    </span>
                   </button>
                 </li>
               ))}
-            </ul>
+            </ol>
           )}
       </div>
       {opened && <VersionPreview documentId={documentId} version={opened} canRestore={canRestore} beforeRestore={beforeSave} onClose={() => setOpened(null)} />}
@@ -89,15 +98,15 @@ function VersionPreview({ documentId, version, canRestore, beforeRestore, onClos
   });
   return (
     <Dialog open onOpenChange={onClose} wide title={`Version ${version.number}`} description={`${describe(version)}. ${version.author.name}, ${formatFull(version.createdAt)}.`}>
-      <div className="mt-4 max-h-[52dvh] overflow-y-auto rounded-control border border-rule px-6 py-5" tabIndex={0} aria-label="Text of this version">
-        {detail.isPending ? <div className="h-40 animate-pulse rounded-control bg-ink/7" role="status" aria-label="Loading version" />
+      <div className="mt-5 max-h-[52dvh] overflow-y-auto rounded-panel border border-rule px-6 py-6 sm:px-9 sm:py-8" tabIndex={0} aria-label="Text of this version">
+        {detail.isPending ? <div role="status" aria-label="Loading version" className="space-y-3"><Skeleton className="h-7 w-1/2" /><Skeleton className="h-4" /><Skeleton className="h-4 w-4/5" /></div>
           : detail.isError ? <p className="text-red">{messageOf(detail.error)}</p>
           : <ReadOnlyText content={detail.data.content} />}
       </div>
       <div className="mt-5 flex flex-wrap items-center justify-end gap-2">
         {!canRestore && <p className="mr-auto text-sm text-pencil">Only the owner can restore a version.</p>}
         <Button onClick={onClose}>Close</Button>
-        {canRestore && <Button variant="primary" onClick={() => setConfirming(true)}>Restore this version</Button>}
+        {canRestore && <Button variant="primary" onClick={() => setConfirming(true)}><RotateCcw size={16} aria-hidden /> Restore this version</Button>}
       </div>
       {confirming && (
         <ConfirmDialog

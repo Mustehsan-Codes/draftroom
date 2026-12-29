@@ -1,12 +1,16 @@
 'use client';
 
 import { useQueryClient, type UseQueryResult } from '@tanstack/react-query';
-import { Check, MessageSquareText, Pencil, RotateCcw, Trash2, X } from 'lucide-react';
+import { Check, CheckCheck, MessageSquarePlus, MessageSquareText, Pencil, Reply, RotateCcw, Trash2, X } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
+import { Notice } from '@/components/notice';
 import { Avatar } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
+import { ConfirmDialog } from '@/components/ui/dialog';
 import { IconButton } from '@/components/ui/icon-button';
+import { Segmented } from '@/components/ui/segmented';
+import { Skeleton } from '@/components/ui/skeleton';
 import { api, messageOf } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { formatFull, formatRecent } from '@/lib/format';
@@ -54,7 +58,7 @@ function Card({ id, active, onActivate, children }: { id: string; active: boolea
     if (active) element.current?.scrollIntoView({ block: 'nearest' });
   }, [active]);
   return (
-    <li ref={element} onClick={() => onActivate(id)} className={cn('rounded-panel border bg-page p-3', active ? 'border-green shadow-page' : 'border-rule')}>
+    <li ref={element} onClick={() => onActivate(id)} className={cn('rounded-control border bg-page p-3.5 transition', active ? 'border-green shadow-page ring-3 ring-green/12' : 'border-rule hover:border-pencil/35')}>
       {children}
     </li>
   );
@@ -92,24 +96,20 @@ export function ReviewPanel({ documentId, userId, role, comments, suggestions, d
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex gap-1 border-b border-rule px-3 py-2" role="group" aria-label="Show">
-        {[false, true].map((done) => (
-          <button
-            key={String(done)} type="button" aria-pressed={showDone === done} onClick={() => setShowDone(done)}
-            className={cn('min-h-9 rounded-control px-3 text-sm', showDone === done ? 'bg-green-wash font-semibold text-green-deep' : 'hover:bg-ink/7')}
-          >
-            {done ? `Done (${doneCount})` : `Open (${openThreads.length + pending.length})`}
-          </button>
-        ))}
+      <div className="flex items-center justify-between gap-2 border-b border-rule px-4 pb-3">
+        <Segmented
+          label="Show" value={showDone ? 'done' : 'open'} onChange={(value) => setShowDone(value === 'done')}
+          options={[{ value: 'open', label: `Open (${openThreads.length + pending.length})` }, { value: 'done', label: `Done (${doneCount})` }]}
+        />
         {!draft && !showDone && (
-          <Button variant="quiet" className="ml-auto" onClick={() => onDraft({ kind: 'comment', anchor: null, text: '' })}>
-            <MessageSquareText size={16} aria-hidden /> Add comment
+          <Button variant="quiet" className="px-3" onClick={() => onDraft({ kind: 'comment', anchor: null, text: '' })}>
+            <MessageSquarePlus size={16} aria-hidden /> Add comment
           </Button>
         )}
       </div>
-      <div className="flex-1 space-y-3 overflow-y-auto p-3">
+      <div className="flex-1 space-y-3 overflow-y-auto p-4">
         {draft && (
-          <div className="rounded-panel border border-green bg-page p-3 shadow-page">
+          <div className="rounded-control border border-green bg-page p-3.5 shadow-page ring-3 ring-green/12">
             {draft.text && <Quote text={draft.text} />}
             <Composer
               key={`${draft.kind}:${draft.text}`} autoFocus onCancel={() => onDraft(null)}
@@ -122,11 +122,13 @@ export function ReviewPanel({ documentId, userId, role, comments, suggestions, d
           </div>
         )}
         {failed ? <p className="p-2 text-sm text-red">{messageOf(failed)}</p>
-          : comments.isPending || suggestions.isPending ? <div className="h-24 animate-pulse rounded-panel bg-ink/7" role="status" aria-label="Loading comments" />
+          : comments.isPending || suggestions.isPending ? <div role="status" aria-label="Loading comments" className="space-y-3"><Skeleton className="h-28" /><Skeleton className="h-20" /></div>
           : shownThreads.length + shownProposals.length === 0 && !draft && (
-            <p className="px-2 py-8 text-center text-sm text-pencil">
-              {showDone ? 'Resolved comments and decided suggestions appear here.' : 'Nothing to review. Select text in the document to comment on it or suggest a change.'}
-            </p>
+            <div className="px-2 py-10">
+              {showDone
+                ? <Notice icon={CheckCheck} title="Nothing here yet" text="Resolved comments and decided suggestions are kept here." />
+                : <Notice icon={MessageSquareText} title="Nothing to review" text="Select text in the document to comment on it or suggest a change." />}
+            </div>
           )}
         <ul className="space-y-3">
           {shownProposals.map((suggestion) => (
@@ -149,7 +151,7 @@ export function ReviewPanel({ documentId, userId, role, comments, suggestions, d
 }
 
 const Quote = ({ text }: { text: string }) => (
-  <p className="mb-2 line-clamp-3 border-l-3 border-marker pl-2 font-page text-sm text-pencil">{text}</p>
+  <p className="mb-2.5 line-clamp-3 border-l-3 border-marker pl-2.5 font-page text-sm text-pencil">{text}</p>
 );
 
 function SuggestionCard({ suggestion, userId, role, onDecide }: {
@@ -171,7 +173,7 @@ function SuggestionCard({ suggestion, userId, role, onDecide }: {
       </p>
       {decided && <p className="mt-2 text-sm text-pencil">{status === 'accepted' ? 'Accepted' : 'Rejected'} by {decided.by}, {formatRecent(decided.at).toLowerCase()}</p>}
       {status === 'pending' && (
-        <div className="mt-2.5 flex gap-2">
+        <div className="mt-3 flex gap-2">
           {can(role, 'decideSuggestion') ? (
             <>
               <Button variant="primary" disabled={busy} onClick={() => void decide('accepted')}><Check size={16} aria-hidden /> Accept</Button>
@@ -188,6 +190,7 @@ function Thread({ thread, userId, role, attempt, refresh }: {
   thread: CommentThread; userId: string; role: Role; attempt: (work: () => Promise<unknown>) => Promise<void>; refresh: () => Promise<unknown>;
 }) {
   const [mode, setMode] = useState<'read' | 'reply' | 'edit'>('read');
+  const [deleting, setDeleting] = useState(false);
   const path = `/api/comments/${thread.id}`;
   const mine = thread.author.id === userId;
   const mayResolve = mine || can(role, 'resolveAnyComment');
@@ -195,8 +198,15 @@ function Thread({ thread, userId, role, attempt, refresh }: {
     <>
       <Byline person={thread.author} time={thread.createdAt} note={thread.edited ? ', edited' : ''}>
         {mine && !thread.resolved && <IconButton icon={Pencil} label="Edit comment" className="size-8" onClick={() => setMode('edit')} />}
-        {(mine || role === 'owner') && <IconButton icon={Trash2} label="Delete comment" className="size-8" onClick={() => void attempt(() => api(path, { method: 'DELETE' }))} />}
+        {(mine || role === 'owner') && <IconButton icon={Trash2} label="Delete comment" className="size-8" onClick={() => setDeleting(true)} />}
       </Byline>
+      {deleting && (
+        <ConfirmDialog
+          open onOpenChange={setDeleting} danger title="Delete this comment?" confirmLabel="Delete"
+          description={thread.replies.length > 0 ? 'Its replies are deleted with it. This can’t be undone.' : 'This can’t be undone.'}
+          onConfirm={async () => { await api(path, { method: 'DELETE' }); await refresh(); }}
+        />
+      )}
       <div className="mt-2">
         {thread.quotedText && <Quote text={thread.quotedText} />}
         {mode === 'edit' ? (
@@ -207,7 +217,7 @@ function Thread({ thread, userId, role, attempt, refresh }: {
         ) : <p className="text-sm whitespace-pre-wrap wrap-anywhere">{thread.body}</p>}
       </div>
       {thread.replies.length > 0 && (
-        <ul className="mt-3 space-y-3 border-l border-rule pl-3">
+        <ul className="mt-3 space-y-3 border-l-2 border-rule pl-3">
           {thread.replies.map((reply) => (
             <li key={reply.id}>
               <Byline person={reply.author} time={reply.createdAt} />
@@ -225,10 +235,10 @@ function Thread({ thread, userId, role, attempt, refresh }: {
           />
         </div>
       ) : mode === 'read' && (
-        <div className="mt-2 -ml-2 flex gap-1">
-          {!thread.resolved && <Button variant="quiet" onClick={() => setMode('reply')}>Reply</Button>}
+        <div className="mt-2 -mb-1 -ml-2 flex gap-0.5">
+          {!thread.resolved && <Button variant="quiet" className="min-h-9 px-2.5" onClick={() => setMode('reply')}><Reply size={15} aria-hidden /> Reply</Button>}
           {mayResolve && (
-            <Button variant="quiet" onClick={() => void attempt(() => api(path, { method: 'PATCH', json: { resolved: !thread.resolved } }))}>
+            <Button variant="quiet" className="min-h-9 px-2.5" onClick={() => void attempt(() => api(path, { method: 'PATCH', json: { resolved: !thread.resolved } }))}>
               {thread.resolved ? <><RotateCcw size={15} aria-hidden /> Reopen</> : <><Check size={15} aria-hidden /> Resolve</>}
             </Button>
           )}

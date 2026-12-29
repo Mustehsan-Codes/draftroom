@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useRef, useState, type DragEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
+import { FormError } from '@/components/ui/field';
 import { failureFrom, messageOf } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { formatSize } from '@/lib/format';
@@ -67,19 +68,20 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
         onDragOver={(event) => { event.preventDefault(); setDragging(true); }}
         onDragLeave={() => setDragging(false)}
         onDrop={drop}
-        className={cn('mt-4 rounded-panel border-2 border-dashed px-4 py-8 text-center', dragging ? 'border-green bg-green-wash' : 'border-rule bg-rail')}
+        className={cn('mt-5 rounded-panel border-2 border-dashed px-5 py-9 text-center transition-colors', dragging ? 'border-green bg-green-wash' : 'border-rule bg-rail')}
       >
         {busy && file ? (
           <div role="status">
             <p className="truncate font-medium">{file.name}</p>
-            <progress className="mt-3 h-2 w-full accent-green" value={sent} max={1} aria-label="Upload progress" />
-            <p className="mt-1 text-sm text-pencil">{sent < 1 ? `Uploading, ${Math.round(sent * 100)}%` : 'Converting…'}</p>
+            <progress className="mt-4 w-full" value={sent} max={1} aria-label="Upload progress" />
+            <p className="mt-2 text-sm text-pencil">{sent < 1 ? `Uploading, ${Math.round(sent * 100)}%` : 'Converting…'}</p>
           </div>
         ) : (
           <>
-            <FileUp size={28} className="mx-auto text-green" aria-hidden />
-            <p className="mt-2">Drop a file here, or</p>
-            <Button className="mt-3" variant="primary" onClick={() => input.current?.click()}>Choose a file</Button>
+            <span className="mx-auto grid size-14 place-items-center rounded-panel bg-green-wash text-green"><FileUp size={26} strokeWidth={1.75} aria-hidden /></span>
+            <p className="mt-4 font-medium">Drop a file here</p>
+            <p className="text-sm text-pencil">or pick one from this device</p>
+            <Button className="mt-4" variant="primary" onClick={() => input.current?.click()}>Choose a file</Button>
           </>
         )}
         <input
@@ -88,11 +90,9 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
         />
       </div>
       {error && (
-        <p role="alert" className="mt-3 rounded-control bg-red-wash px-3 py-2 text-sm text-red">
-          {file && <span className="font-medium">{file.name}: </span>}{error}
-        </p>
+        <div className="mt-4"><FormError>{file ? `${file.name}: ${error}` : error}</FormError></div>
       )}
-      <p className="mt-3 text-sm text-pencil">Headings, lists, links and basic formatting are kept. Pictures and table borders are not.</p>
+      <p className="mt-4 text-sm text-pencil">Headings, lists, links and basic formatting are kept. Pictures are left out, and each table row becomes a line of text.</p>
     </Dialog>
   );
 }

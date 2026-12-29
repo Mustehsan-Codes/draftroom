@@ -47,10 +47,10 @@ export function Composer({ label, submitLabel, initial = '', maxLength, allowEmp
       <textarea
         id={id} value={text} maxLength={maxLength} rows={2} autoFocus={autoFocus} onKeyDown={onKeyDown}
         onChange={(event) => setText(event.target.value)}
-        className="field-sizing-content max-h-60 min-h-16 w-full resize-none rounded-control border border-rule bg-page px-2.5 py-2 text-sm"
+        className="field-sizing-content max-h-60 min-h-18 w-full resize-none rounded-lg border border-rule bg-page px-3 py-2 text-sm transition-colors hover:border-pencil/60"
       />
       {error && <p role="alert" className="mt-1 text-sm text-red">{error}</p>}
-      <div className="mt-1.5 flex justify-end gap-2">
+      <div className="mt-2 flex justify-end gap-1.5">
         {onCancel && <Button variant="quiet" onClick={onCancel}>Cancel</Button>}
         <Button type="submit" variant="primary" busy={busy} disabled={!allowEmpty && !text.trim()}>{submitLabel}</Button>
       </div>
