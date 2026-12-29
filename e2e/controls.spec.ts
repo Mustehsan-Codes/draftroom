@@ -63,6 +63,8 @@ test('every formatting control changes the text', async ({ browser }) => {
   await page.getByRole('button', { name: 'Remove link' }).click();
   await expect(editor.locator('a')).toHaveCount(0);
 
+  // The keyboard is back in the text once the link window has closed.
+  await expect(editor).toBeFocused();
   await page.keyboard.press('End');
   await choose(page, 'More formatting', 'Dividing line');
   await expect(editor.locator('hr')).toHaveCount(1);
