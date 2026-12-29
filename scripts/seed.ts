@@ -11,7 +11,7 @@ import { documentSchema, TEXT_FIELD } from '@/shared/editor-schema';
 import type { ShareRole } from '@/shared/policy';
 import { DEMO_PASSWORD, DEMO_PEOPLE } from '@/shared/product';
 import { loadLocalEnv } from './env';
-import { BRIEF, BRIEF_FIRST_DRAFT, INTERVIEW_QUESTIONS, RELEASE_CHECKLIST, WEEKLY_NOTES } from './sample-documents';
+import { BRIEF, BRIEF_FIRST_DRAFT, INTERVIEW_QUESTIONS, RELEASE_CHECKLIST, ROLLOUT_PLAN, WEEKLY_NOTES } from './sample-documents';
 
 /*
  * Creates the demo accounts and their documents. Safe to run on every deployment: it adds only what is missing.
@@ -111,6 +111,10 @@ async function addReviewedBrief(): Promise<void> {
 }
 
 const OTHERS: Sample[] = [
+  {
+    ownerId: NADIA, title: 'Booking relaunch: rollout plan', content: ROLLOUT_PLAN, createdHoursAgo: 70, editedHoursAgo: 5,
+    shares: [[TOM, 'editor'], [GRACE, 'commenter'], [LUIS, 'viewer']],
+  },
   {
     ownerId: NADIA, title: 'Weekly notes', content: WEEKLY_NOTES, createdHoursAgo: 120, editedHoursAgo: 27,
     shares: [[TOM, 'editor'], [GRACE, 'commenter'], [LUIS, 'viewer']],

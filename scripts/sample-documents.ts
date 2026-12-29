@@ -53,6 +53,55 @@ export const BRIEF = document(
   p('Accessibility requirements follow ', link('WCAG 2.2 AA', 'https://www.w3.org/TR/WCAG22/'), '.'),
 );
 
+/** Long enough to fill more than two pages. */
+export const ROLLOUT_PLAN = document(
+  h1('Rollout plan'),
+  p('This plan covers the move from phone-only booking to online booking at all three clinics. It follows the project brief, and is updated every Friday after the team call.'),
+  h2('Who does what'),
+  bullets(
+    [bold('Nadia'), ' decides on scope and dates, and speaks for the project to the clinic managers.'],
+    [bold('Tom'), ' builds and releases. He is the first person to call when something technical breaks.'],
+    [bold('Grace'), ' trains the front desks and collects their questions during the trial.'],
+    [bold('Luis'), ' speaks for the clinics and approves the texts that patients will read.'],
+  ),
+  h2('Step 1: trial at Marlow Road'),
+  p('The trial starts on 18 January and runs for three weeks. Marlow Road is the smallest clinic, with two doctors and one front desk, so a problem there affects the fewest people. Patients can keep booking by phone the whole time.'),
+  h3('Before the trial'),
+  numbers(
+    ['Copy two weeks of real appointments into the new calendar, and compare it with the old one line by line.'],
+    ['Book, move and cancel ten appointments from a phone, a tablet and an old laptop.'],
+    ['Show the front desk how to find an online booking, and let them do it once themselves.'],
+    ['Put a sheet next to the phone with the three questions patients are most likely to ask.'],
+  ),
+  h3('During the trial'),
+  p('Grace is at the front desk on the first two mornings. After that, the team has a short call every day at 5 pm. We talk about the bookings of that day, the calls that came in about them, and anything the front desk had to correct by hand.'),
+  p('If the calendar and the appointments don’t match, we stop online booking, go back to the phone, and find the cause before we continue. ', bold('Nobody needs permission to do this.')),
+  h3('We continue when'),
+  bullets(
+    ['no patient has arrived for an appointment that the clinic didn’t know about,'],
+    ['at least one booking in four was made online, and'],
+    ['the front desk would rather keep the new calendar than go back.'],
+  ),
+  h2('Step 2: Station Street and Eastgate'),
+  p('Both clinics start on 8 February. Station Street works like Marlow Road, so we expect few surprises. Eastgate uses a different calendar and shares a doctor with Station Street on Thursdays, so the same hour must never be offered twice.'),
+  numbers(
+    ['Import the Eastgate calendar on the weekend of 30 January, when the clinic is closed.'],
+    ['Check all Thursdays until the end of March by hand.'],
+    ['Keep both calendars open for one week, and compare them every evening.'],
+  ),
+  h2('Step 3: the first month'),
+  p('For four weeks after the start, every change to the booking page waits for a Tuesday morning. That leaves time to notice a problem before Monday, the busiest day.'),
+  p('We look at three numbers every Friday: calls that weren’t answered, appointments that were missed, and bookings that the front desk had to correct. They go into the weekly notes, so everyone sees the same ones.'),
+  h2('What could go wrong'),
+  bullets(
+    [bold('Patients don’t notice the new page. '), 'The phone menu mentions it, and the front desk gives out a card with the address.'],
+    [bold('Text reminders arrive late. '), 'They go out at 4 pm, and someone checks the list of failed messages at 5.'],
+    [bold('The internet fails at a clinic. '), 'Each front desk prints the next day’s appointments before closing.'],
+  ),
+  h2('After the rollout'),
+  p('When all three clinics have worked this way for eight weeks, we compare the results with the goals in the project brief and decide together what comes next. Payments and repeat prescriptions are the two requests we have heard most often.'),
+);
+
 export const WEEKLY_NOTES = document(
   h1('Weekly notes'),
   h2('Decided'),
