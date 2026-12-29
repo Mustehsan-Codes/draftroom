@@ -24,18 +24,19 @@ export function Dialog({ open, onOpenChange, title, description, wide = false, c
         <RadixDialog.Content
           {...(!description && { 'aria-describedby': undefined })}
           className={cn(
-            'fixed top-1/2 left-1/2 z-50 max-h-[88dvh] w-[calc(100%-1.5rem)] -translate-x-1/2 -translate-y-1/2 animate-appear overflow-y-auto rounded-dialog bg-page p-6 shadow-float',
+            'fixed top-1/2 left-1/2 z-50 flex max-h-[88dvh] w-[calc(100%-1.5rem)] -translate-x-1/2 -translate-y-1/2 animate-appear flex-col overflow-hidden rounded-dialog bg-page shadow-float',
             wide ? 'max-w-xl' : 'max-w-md',
           )}
         >
-          <div className="flex items-start justify-between gap-4">
+          <div className="flex shrink-0 items-start justify-between gap-4 px-6 pt-6">
             <RadixDialog.Title className="text-xl font-semibold tracking-tight wrap-anywhere">{title}</RadixDialog.Title>
             <RadixDialog.Close aria-label="Close" className="-mt-1.5 -mr-2 inline-grid size-9 shrink-0 place-items-center rounded-control hover:bg-ink/7">
               <X size={18} aria-hidden />
             </RadixDialog.Close>
           </div>
-          {description && <RadixDialog.Description className="mt-1 text-sm text-pencil">{description}</RadixDialog.Description>}
-          {children}
+          {description && <RadixDialog.Description className="mt-1 shrink-0 px-6 text-sm text-pencil">{description}</RadixDialog.Description>}
+          {/* Scrolls inside the round corners. The title stays in sight. */}
+          <div className="min-h-0 overflow-y-auto px-6 pt-1 pb-6">{children}</div>
         </RadixDialog.Content>
       </RadixDialog.Portal>
     </RadixDialog.Root>
