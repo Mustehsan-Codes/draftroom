@@ -7,7 +7,8 @@ import { Avatar } from '@/components/ui/avatar';
 import { Menu, MenuItem, MenuNote } from '@/components/ui/menu';
 import { signOut } from '@/features/auth/client';
 import { cn } from '@/lib/cn';
-import type { DocumentView, PersonWithEmail } from '@/shared/contracts';
+import type { PersonWithEmail } from '@/shared/contracts';
+import type { DocumentView } from '@/shared/lists';
 
 interface ViewInfo {
   title: string;

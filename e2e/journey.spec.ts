@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { expect } from '@playwright/test';
 import { SERVERS } from '../playwright.config';
-import { openAs, openDocument, pickFrom, saved, text, test } from './support';
+import { createDocument, openAs, openDocument, pickFrom, saved, text, test } from './support';
 
 test('write, format, reload, share: the reviewer’s first five minutes', async ({ page, browser }) => {
   await page.goto('/');
@@ -115,4 +115,19 @@ test('find, copy, trash, restore and delete a document', async ({ browser }) => 
   await page.getByRole('combobox', { name: 'Search documents' }).fill('nothing-is-called-this');
   await expect(page.getByText('No document has all of these words.')).toBeVisible();
   await expect(page.getByText('No matches')).toBeVisible();
+});
+
+test('a click opens a document at once: the editor’s code and the text are already there', async ({ browser }) => {
+  const page = await openAs(browser, 'nadia');
+  const title = `Opens at once ${Date.now()}`;
+  const id = await createDocument(page, title);
+  await page.goto('/documents', { waitUntil: 'networkidle' });
+
+  const fetched = page.waitForRequest((request) => request.url().includes(`/documents/${id}`));
+  await page.getByRole('link', { name: title }).hover();
+  await fetched;
+  // From here on no code can be loaded any more.
+  await page.route('**/_next/static/**', (route) => route.abort());
+  await page.getByRole('link', { name: title }).click();
+  await expect(text(page)).toBeVisible();
 });

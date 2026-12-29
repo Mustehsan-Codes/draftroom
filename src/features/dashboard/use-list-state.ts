@@ -1,6 +1,6 @@
 import { useSearchParams } from 'next/navigation';
 import { useCallback } from 'react';
-import { DOCUMENT_SORTS, PAGE_SIZES, usualOrder, type DocumentSort, type SortOrder } from '@/shared/contracts';
+import { DOCUMENT_SORTS, PAGE_SIZES, usualOrder, type DocumentSort, type SortOrder } from '@/shared/lists';
 
 interface ListState {
   search: string;

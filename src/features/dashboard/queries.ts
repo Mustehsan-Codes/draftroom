@@ -1,6 +1,7 @@
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
-import type { DocumentPage, DocumentSort, DocumentView, SortOrder } from '@/shared/contracts';
+import type { DocumentPage } from '@/shared/contracts';
+import type { DocumentSort, DocumentView, SortOrder } from '@/shared/lists';
 
 export interface ListRequest {
   view: DocumentView;

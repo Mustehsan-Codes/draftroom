@@ -5,7 +5,8 @@ import type { ReactNode } from 'react';
 import { Notice } from '@/components/notice';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import type { DocumentSummary, DocumentView } from '@/shared/contracts';
+import type { DocumentSummary } from '@/shared/contracts';
+import type { DocumentView } from '@/shared/lists';
 import { DocumentCard, DocumentRow, ListHeading, type DocumentAction, type Sorting } from './document-item';
 import { VIEWS } from './sidebar';
 

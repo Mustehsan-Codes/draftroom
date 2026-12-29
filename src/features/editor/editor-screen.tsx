@@ -8,6 +8,7 @@ import { Placeholder } from '@tiptap/extensions';
 import { useEditor, type Editor } from '@tiptap/react';
 import { Eye, Lock, MessageSquareText, TriangleAlert } from 'lucide-react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { NoticePage } from '@/components/notice';
 import { linkButton } from '@/components/ui/button';
@@ -61,6 +62,9 @@ export function EditorScreen({ user, document: initial, seq, update }: EditorScr
     session.start();
     return () => session.stop();
   }, [session]);
+  // Documents fetched ahead of a click are out of date once this one was edited.
+  const router = useRouter();
+  useEffect(() => () => router.refresh(), [router]);
   const state = useSyncExternalStore(session.subscribe, session.getState);
   const { data: detail } = useQuery({
     queryKey: ['document', id, 'detail'],

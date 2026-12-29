@@ -1,6 +1,7 @@
 import type { JSONContent } from '@tiptap/core';
 import { z } from 'zod';
 import type { Anchor } from './anchors';
+import { DOCUMENT_SORTS, DOCUMENT_VIEWS, PAGE_SIZES } from './lists';
 import { SHARE_ROLES, type Role, type ShareRole } from './policy';
 import { LIMITS } from './product';
 
@@ -8,17 +9,6 @@ import { LIMITS } from './product';
 
 const title = z.string().trim().min(1, 'Enter a title.').max(LIMITS.title, `Keep the title under ${LIMITS.title} characters.`);
 const commentBody = z.string().trim().min(1, 'Write something first.').max(LIMITS.comment, `Keep it under ${LIMITS.comment} characters.`);
-
-export const DOCUMENT_VIEWS = ['all', 'mine', 'shared', 'trash'] as const;
-export type DocumentView = (typeof DOCUMENT_VIEWS)[number];
-
-/** `match` is for suggestions: documents with the words in their title come first. */
-export const DOCUMENT_SORTS = ['edited', 'created', 'title', 'match'] as const;
-export type DocumentSort = (typeof DOCUMENT_SORTS)[number];
-export type SortOrder = 'asc' | 'desc';
-/** What people expect at first: titles from A, dates from the newest. */
-export const usualOrder = (sort: DocumentSort): SortOrder => (sort === 'title' ? 'asc' : 'desc');
-export const PAGE_SIZES = [12, 24, 48] as const;
 
 export const listDocumentsInput = z.object({
   view: z.enum(DOCUMENT_VIEWS).default('all'),

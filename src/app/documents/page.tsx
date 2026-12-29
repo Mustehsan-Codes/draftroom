@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { Dashboard } from '@/features/dashboard/dashboard';
 import { requireUser } from '@/server/session';
-import { DOCUMENT_VIEWS } from '@/shared/contracts';
+import { DOCUMENT_VIEWS } from '@/shared/lists';
 
 export const metadata: Metadata = { title: 'Documents' };
 

@@ -2,13 +2,15 @@
 
 import { ArrowDown, ArrowUp, Copy, EllipsisVertical, FileText, FolderOpen, Lock, LogOut, Pencil, RotateCcw, Trash2, UserPlus, Users } from 'lucide-react';
 import Link from 'next/link';
+import { useRef, useState } from 'react';
 import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Menu, MenuItem, MenuLine } from '@/components/ui/menu';
 import { OneLine } from '@/components/ui/tooltip';
 import { formatDate, formatFull, formatRecent } from '@/lib/format';
 import { cn } from '@/lib/cn';
-import { usualOrder, type DocumentSort, type DocumentSummary, type SortOrder } from '@/shared/contracts';
+import type { DocumentSummary } from '@/shared/contracts';
+import { usualOrder, type DocumentSort, type SortOrder } from '@/shared/lists';
 import { can, ROLE_LABELS } from '@/shared/policy';
 
 export type DocumentAction = 'open' | 'rename' | 'share' | 'duplicate' | 'trash' | 'leave' | 'restore' | 'delete';
@@ -45,10 +47,22 @@ function Changed({ document: { deletedAt, updatedAt }, bare = false }: { documen
   );
 }
 
-/** The title is the link; its hit area covers the whole item. */
+/**
+ * The title is the link; its hit area covers the whole item. Resting on it fetches the document, so that a click
+ * opens it at once. If the text changes in between, the live stream adds what is missing.
+ */
 function TitleLink({ document }: { document: DocumentSummary }) {
+  const [near, setNear] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   if (document.deletedAt) return <span className="font-medium">{document.title}</span>;
-  return <Link href={`/documents/${document.id}`} className="rounded-sm font-medium after:absolute after:inset-0 after:rounded-panel">{document.title}</Link>;
+  return (
+    <Link
+      href={`/documents/${document.id}`} prefetch={near ? true : null} onFocus={() => setNear(true)}
+      onPointerEnter={() => { timer.current = setTimeout(() => setNear(true), 60); }} onPointerLeave={() => clearTimeout(timer.current)}
+      className="rounded-sm font-medium after:absolute after:inset-0 after:rounded-panel">
+      {document.title}
+    </Link>
+  );
 }
 
 function ItemMenu({ document, onAction }: ItemProps) {

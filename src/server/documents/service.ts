@@ -1,7 +1,9 @@
 import { and, asc, count, desc, eq, gt, ilike, isNotNull, isNull, or, sql, type SQL } from 'drizzle-orm';
 import * as Y from 'yjs';
 import type { z } from 'zod';
-import { usualOrder, type DocumentDetail, type DocumentPage, type DocumentWithContent, type listDocumentsInput } from '@/shared/contracts';
+import type { DocumentDetail, DocumentPage, DocumentWithContent, listDocumentsInput } from '@/shared/contracts';
+import { usualOrder } from '@/shared/lists';
+import type { Role } from '@/shared/policy';
 import { LIMITS } from '@/shared/product';
 import { db } from '../db/client';
 import { attachments, documentShares, documents, user } from '../db/schema';
@@ -93,7 +95,12 @@ export async function listDocuments(userId: string, input: ListInput): Promise<D
 
 /** Everything about a document except its text. */
 export async function getDocument(userId: string, documentId: string): Promise<DocumentDetail> {
-  const access = await authorize(db(), documentId, userId, 'view');
+  const { role } = await authorize(db(), documentId, userId, 'view');
+  return describe(documentId, role);
+}
+
+/** Checks nothing: the caller has authorized the person and passes on the role this returned. */
+async function describe(documentId: string, role: Role): Promise<DocumentDetail> {
   const [[row], files] = await Promise.all([
     db()
       .select({
@@ -116,7 +123,7 @@ export async function getDocument(userId: string, documentId: string): Promise<D
   if (!row) throw notFound();
   return {
     ...row,
-    role: access.role,
+    role,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
     attachments: files.map((file) => ({ ...file, createdAt: file.createdAt.toISOString() })),
@@ -125,8 +132,8 @@ export async function getDocument(userId: string, documentId: string): Promise<D
 
 /** What the editor starts from: the shared text in its mergeable form, and the number of the last edit in it. */
 export async function openDocument(userId: string, documentId: string): Promise<{ document: DocumentDetail; seq: number; update: string }> {
-  const document = await getDocument(userId, documentId);
-  const { doc, seq } = await loadDocument(db(), documentId);
+  const { role } = await authorize(db(), documentId, userId, 'view');
+  const [document, { doc, seq }] = await Promise.all([describe(documentId, role), loadDocument(db(), documentId)]);
   return { document, seq, update: Buffer.from(Y.encodeStateAsUpdate(doc)).toString('base64') };
 }
 

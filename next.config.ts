@@ -17,6 +17,8 @@ const nextConfig: NextConfig = {
       ],
     },
   ],
+  // A document fetched ahead of a click is used for half a minute at most.
+  experimental: { staleTimes: { static: 30 } },
   // Folders above this one may hold lockfiles of their own, so the root is named.
   turbopack: { root: import.meta.dirname },
   outputFileTracingRoot: import.meta.dirname,

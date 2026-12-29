@@ -3,12 +3,14 @@
 import { useState, type FormEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { Field, FormError } from '@/components/ui/field';
+import { usePreloadedEditor } from '@/features/editor/editor-loader';
 import { AuthLayout } from './auth-layout';
 import { checkForm, MIN_PASSWORD, useProblems } from './check-form';
 import { register } from './client';
 import { useEnter } from './use-enter';
 
 export function RegisterPage({ returnTo }: { returnTo: string }) {
+  usePreloadedEditor();
   const enterApp = useEnter(returnTo);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');

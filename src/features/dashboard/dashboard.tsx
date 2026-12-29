@@ -11,13 +11,15 @@ import { Menu, MenuChoices, MenuNote } from '@/components/ui/menu';
 import { Pagination } from '@/components/ui/pagination';
 import { Segmented } from '@/components/ui/segmented';
 import { Found, Suggest } from '@/components/ui/suggest';
+import { usePreloadedEditor } from '@/features/editor/editor-loader';
 import { ImportDialog } from '@/features/files/import-dialog';
 import { ShareDialog } from '@/features/sharing/share-dialog';
 import { messageOf } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { formatRecent } from '@/lib/format';
 import { useSettled } from '@/lib/use-settled';
-import { PAGE_SIZES, type DocumentSort, type DocumentSummary, type DocumentView, type PersonWithEmail } from '@/shared/contracts';
+import type { DocumentSummary, PersonWithEmail } from '@/shared/contracts';
+import { PAGE_SIZES, type DocumentSort, type DocumentView } from '@/shared/lists';
 import type { DocumentAction } from './document-item';
 import { DocumentList, EmptyList, LoadingList, type Layout } from './document-list';
 import {
@@ -53,6 +55,7 @@ function useLayout(): [Layout, (layout: Layout) => void] {
 type OpenDialog = { kind: 'rename' | 'share' | 'delete' | 'leave'; document: DocumentSummary };
 
 export function Dashboard({ user, view }: { user: PersonWithEmail; view: DocumentView }) {
+  usePreloadedEditor();
   const router = useRouter();
   const refresh = useRefreshDocuments();
   const [layout, setLayout] = useLayout();
