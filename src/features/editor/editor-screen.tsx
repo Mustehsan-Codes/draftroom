@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Extension } from '@tiptap/core';
 import { Collaboration } from '@tiptap/extension-collaboration';
 import { CollaborationCaret } from '@tiptap/extension-collaboration-caret';
-import { CharacterCount, Placeholder } from '@tiptap/extensions';
+import { Placeholder } from '@tiptap/extensions';
 import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/react';
 import { ArrowLeft, Eye, History, MessageSquareText, UserPlus, X } from 'lucide-react';
 import Link from 'next/link';
@@ -83,7 +83,6 @@ export function EditorScreen({ user, document: initial, seq, update }: EditorScr
       Collaboration.configure({ document: session.doc, field: TEXT_FIELD }),
       CollaborationCaret.configure({ provider: session, user: { name: user.name, color: user.color } }),
       Placeholder.configure({ placeholder: 'Start writing…' }),
-      CharacterCount,
       ClearFormattingShortcut,
       ReviewMarks.configure({
         onOpen: (markId) => {
@@ -95,6 +94,8 @@ export function EditorScreen({ user, document: initial, seq, update }: EditorScr
     editable: canEdit,
     editorProps: { attributes: { class: 'document min-h-[60dvh]', role: 'textbox', 'aria-multiline': 'true', 'aria-label': 'Document text' } },
     shouldRerenderOnTransaction: false,
+    // Safe because this screen is only ever rendered in a browser (see editor-loader).
+    immediatelyRender: true,
   }, [session]);
 
   useEffect(() => {
@@ -227,7 +228,10 @@ const LIVE_LABELS: Record<SessionState['live'], string> = { connecting: 'Connect
 function StatusBar({ editor, live }: { editor: Editor; live: SessionState['live'] }) {
   const { words, characters } = useEditorState({
     editor,
-    selector: ({ editor: current }) => ({ words: current.storage.characterCount.words(), characters: current.storage.characterCount.characters() }),
+    selector: ({ editor: { state: { doc } } }) => ({
+      words: doc.textBetween(0, doc.content.size, ' ', ' ').split(/\s+/).filter(Boolean).length,
+      characters: doc.textBetween(0, doc.content.size, '', ' ').length,
+    }),
   });
   return (
     <footer className="flex h-8 shrink-0 items-center justify-between gap-4 border-t border-rule bg-rail px-4 text-xs text-pencil">

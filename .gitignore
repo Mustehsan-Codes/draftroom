@@ -12,3 +12,7 @@ test-results/
 *.log
 tmp/
 coverage/
+
+# written by the framework during development
+AGENTS.md
+CLAUDE.md
