@@ -134,8 +134,12 @@ describe('saving', () => {
     await vi.advanceTimersByTimeAsync(1_000);
     send.mockRejectedValue(new ApiFailure(0, 'offline', 'Can’t reach the server.'));
     write('on a train');
+    await vi.advanceTimersByTimeAsync(500);
+    const shown = new Set<string>();
+    session.subscribe(() => shown.add(session.getState().save));
     await vi.advanceTimersByTimeAsync(20_000);
-    expect(session.getState().save).toBe('offline');
+    // It keeps trying in the background without flickering between "Offline" and "Saving".
+    expect([...shown]).toEqual(['offline']);
     send.mockResolvedValue(SAVED);
     window.dispatchEvent(new Event('online'));
     await vi.advanceTimersByTimeAsync(10);

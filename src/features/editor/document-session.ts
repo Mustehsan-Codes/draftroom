@@ -198,7 +198,8 @@ export class DocumentSession {
     this.outbox = [];
     this.presenceDue = false;
     this.sending = true;
-    if (update) this.set({ save: 'saving', problem: null });
+    // While retrying, the problem stays on screen until it is solved.
+    if (update && this.failures === 0) this.set({ save: 'saving', problem: null });
     try {
       const { savedAt } = await this.transport.send({
         clientId: this.doc.clientID,

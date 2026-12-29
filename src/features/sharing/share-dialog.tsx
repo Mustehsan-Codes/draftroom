@@ -34,7 +34,7 @@ function RoleSelect({ value, onChange, label, disabled, className }: {
 
 function PersonLine({ person, note, children }: { person: PersonWithEmail; note?: string; children?: ReactNode }) {
   return (
-    <li className="flex items-center gap-3 py-2.5">
+    <li className="flex items-center gap-2 py-2.5 sm:gap-3">
       <Avatar name={person.name} color={person.color} size={36} />
       <span className="min-w-0 flex-1">
         <span className="block truncate font-medium">{person.name}{note && <span className="font-normal text-pencil"> {note}</span>}</span>
@@ -94,7 +94,7 @@ export function ShareDialog({ document, userId, onClose }: ShareDialogProps) {
           <label htmlFor={searchId} className="mb-1.5 block text-sm font-medium">Add someone</label>
           <div className="flex gap-2">
             <input
-              id={searchId} type="search" value={query} autoComplete="off" placeholder="Name, or exact email address"
+              id={searchId} type="search" value={query} autoComplete="off" placeholder="Name or email"
               onChange={(event) => setQuery(event.target.value)} className={inputStyle}
             />
             <RoleSelect label="Role for new people" value={role} onChange={setRole} className="min-h-11" />
