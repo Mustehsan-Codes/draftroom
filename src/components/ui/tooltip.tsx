@@ -8,7 +8,7 @@ export function Tooltip({ label, children }: { label: ReactNode; children: React
     <RadixTooltip.Root>
       <RadixTooltip.Trigger asChild>{children}</RadixTooltip.Trigger>
       <RadixTooltip.Portal>
-        <RadixTooltip.Content sideOffset={6} collisionPadding={8} className="z-60 max-w-64 rounded-control bg-ink px-2 py-1 text-xs text-white">
+        <RadixTooltip.Content sideOffset={6} collisionPadding={8} className="z-60 max-w-64 animate-appear rounded-lg bg-ink px-2.5 py-1.5 text-xs font-medium text-white">
           {label}
         </RadixTooltip.Content>
       </RadixTooltip.Portal>

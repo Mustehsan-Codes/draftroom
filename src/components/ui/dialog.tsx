@@ -20,17 +20,17 @@ export function Dialog({ open, onOpenChange, title, description, wide = false, c
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
       <RadixDialog.Portal>
-        <RadixDialog.Overlay className="fixed inset-0 z-40 bg-ink/40" />
+        <RadixDialog.Overlay className="fixed inset-0 z-40 bg-ink/35 backdrop-blur-[2px]" />
         <RadixDialog.Content
           {...(!description && { 'aria-describedby': undefined })}
           className={cn(
-            'fixed top-1/2 left-1/2 z-50 max-h-[88dvh] w-[calc(100%-1.5rem)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-panel bg-page p-5 shadow-float',
+            'fixed top-1/2 left-1/2 z-50 max-h-[88dvh] w-[calc(100%-1.5rem)] -translate-x-1/2 -translate-y-1/2 animate-appear overflow-y-auto rounded-dialog bg-page p-6 shadow-float',
             wide ? 'max-w-xl' : 'max-w-md',
           )}
         >
           <div className="flex items-start justify-between gap-4">
-            <RadixDialog.Title className="text-lg font-semibold">{title}</RadixDialog.Title>
-            <RadixDialog.Close aria-label="Close" className="-mt-1 -mr-1 inline-grid size-9 place-items-center rounded-control hover:bg-ink/7">
+            <RadixDialog.Title className="text-xl font-semibold tracking-tight wrap-anywhere">{title}</RadixDialog.Title>
+            <RadixDialog.Close aria-label="Close" className="-mt-1.5 -mr-2 inline-grid size-9 shrink-0 place-items-center rounded-control hover:bg-ink/7">
               <X size={18} aria-hidden />
             </RadixDialog.Close>
           </div>
@@ -70,7 +70,7 @@ export function ConfirmDialog({ open, onOpenChange, title, description, confirmL
   return (
     <Dialog open={open} onOpenChange={onOpenChange} title={title} description={description}>
       {error && <p role="alert" className="mt-3 text-sm text-red">{error}</p>}
-      <div className="mt-5 flex justify-end gap-2">
+      <div className="mt-6 flex justify-end gap-2">
         <Button onClick={() => onOpenChange(false)}>Cancel</Button>
         <Button variant={danger ? 'danger' : 'primary'} busy={busy} onClick={() => void confirm()}>{confirmLabel}</Button>
       </div>

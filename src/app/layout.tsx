@@ -13,7 +13,7 @@ export const metadata: Metadata = {
   description: PRODUCT.tagline,
 };
 
-export const viewport: Viewport = { width: 'device-width', initialScale: 1, themeColor: '#eceeec' };
+export const viewport: Viewport = { width: 'device-width', initialScale: 1, themeColor: '#f1f4f2' };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (

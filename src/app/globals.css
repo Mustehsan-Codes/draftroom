@@ -4,12 +4,12 @@
   --font-sans: var(--font-interface), ui-sans-serif, system-ui, sans-serif;
   --font-page: var(--font-document), Georgia, serif;
 
-  --color-desk: #eceeec;
-  --color-rail: #f5f6f5;
+  --color-desk: #f1f4f2;
+  --color-rail: #f9faf9;
   --color-page: #ffffff;
   --color-ink: #1b2420;
   --color-pencil: #55615b;
-  --color-rule: #d5dad7;
+  --color-rule: #dde2df;
   --color-green: #1f5c4a;
   --color-green-deep: #17473a;
   --color-green-wash: #e2ece8;
@@ -18,10 +18,17 @@
   --color-red: #b3372b;
   --color-red-wash: #fbeae8;
 
-  --radius-control: 6px;
-  --radius-panel: 10px;
-  --shadow-page: 0 1px 2px rgb(27 36 32 / 0.08), 0 8px 28px -12px rgb(27 36 32 / 0.18);
-  --shadow-float: 0 2px 6px rgb(27 36 32 / 0.08), 0 16px 40px -12px rgb(27 36 32 / 0.28);
+  /* One corner scale. A menu's 16px corner with 6px of padding leaves exactly 10px for the items inside it. */
+  --radius-control: 10px;
+  --radius-panel: 16px;
+  --radius-dialog: 22px;
+
+  --shadow-raised: 0 1px 2px rgb(27 36 32 / 0.07);
+  --shadow-page: 0 1px 2px rgb(27 36 32 / 0.05), 0 14px 36px -18px rgb(27 36 32 / 0.24);
+  --shadow-float: 0 1px 3px rgb(27 36 32 / 0.08), 0 22px 50px -16px rgb(27 36 32 / 0.32);
+
+  --animate-appear: appear 160ms cubic-bezier(0.2, 0.8, 0.3, 1);
+  @keyframes appear { from { opacity: 0; scale: 0.97; } }
 }
 
 @layer base {
@@ -31,6 +38,10 @@
   button:disabled { cursor: not-allowed; }
   :focus-visible { outline: 2px solid var(--color-green); outline-offset: 2px; }
   ::selection { background: #cfe3db; }
+  progress { appearance: none; height: 0.5rem; border: 0; border-radius: 99px; overflow: hidden; background: var(--color-rule); }
+  progress::-webkit-progress-bar { background: var(--color-rule); }
+  progress::-webkit-progress-value { background: var(--color-green); border-radius: 99px; transition: width 150ms; }
+  progress::-moz-progress-bar { background: var(--color-green); border-radius: 99px; }
 }
 
 /* The document page, shared by the editor and the version preview. */
@@ -47,21 +58,21 @@
 .document ol { list-style: decimal; }
 .document li > p { margin-bottom: 0.3em; }
 .document a { color: var(--color-green); text-decoration: underline; text-underline-offset: 2px; }
-.document blockquote { margin: 0 0 0.85em; padding-left: 1em; border-left: 3px solid var(--color-rule); color: var(--color-pencil); }
-.document code { font-family: ui-monospace, Consolas, monospace; font-size: 0.88em; background: var(--color-rail); padding: 0.1em 0.3em; border-radius: 4px; }
+.document blockquote { margin: 0 0 0.85em; padding-left: 1em; border-left: 3px solid var(--color-green-wash); color: var(--color-pencil); }
+.document code { font-family: ui-monospace, Consolas, monospace; font-size: 0.88em; background: var(--color-rail); padding: 0.1em 0.35em; border-radius: 6px; }
 .document pre { margin: 0 0 0.85em; padding: 0.9em 1em; background: var(--color-rail); border-radius: var(--radius-control); overflow-x: auto; }
 .document pre code { background: none; padding: 0; }
 .document hr { margin: 1.6em 0; border: 0; border-top: 1px solid var(--color-rule); }
 .document p.is-editor-empty:first-child::before { content: attr(data-placeholder); float: left; height: 0; color: #6d7872; pointer-events: none; }
 
-.comment-mark { background: var(--color-marker); border-radius: 2px; cursor: pointer; }
+.comment-mark { background: var(--color-marker); border-radius: 4px; cursor: pointer; }
 .comment-mark.is-active { box-shadow: 0 0 0 2px var(--color-marker-deep); }
-.suggestion-old { color: var(--color-red); text-decoration: line-through; background: var(--color-red-wash); }
-.suggestion-new { color: var(--color-green-deep); background: var(--color-green-wash); border-radius: 2px; padding: 0 0.15em; margin-left: 0.15em; }
+.suggestion-old { color: var(--color-red); text-decoration: line-through; background: var(--color-red-wash); border-radius: 4px; }
+.suggestion-new { color: var(--color-green-deep); background: var(--color-green-wash); border-radius: 4px; padding: 0 0.2em; margin-left: 0.15em; }
 
 .collaboration-carets__caret { position: relative; margin: 0 -1px; border-left: 2px solid; pointer-events: none; word-break: normal; }
 .collaboration-carets__label {
-  position: absolute; top: -1.35em; left: -2px; padding: 0.1em 0.45em; border-radius: 4px 4px 4px 0; color: #fff;
+  position: absolute; top: -1.35em; left: -2px; padding: 0.1em 0.5em; border-radius: 7px 7px 7px 0; color: #fff;
   font: 600 0.72rem/1.4 var(--font-sans); white-space: nowrap; user-select: none;
 }
 
