@@ -17,7 +17,8 @@ async function start(): Promise<ChildProcess> {
 
 async function stop(server: ChildProcess): Promise<void> {
   if (server.exitCode !== null || server.signalCode !== null) return;
-  server.kill();
+  // At once, like a crash. A polite stop would first wait for the open live connections to end.
+  server.kill('SIGKILL');
   await once(server, 'exit');
 }
 
