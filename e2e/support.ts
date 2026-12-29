@@ -1,8 +1,19 @@
-import { expect, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test';
+import { test as base, expect, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test';
 import { SERVERS } from '../playwright.config';
 import { DEMO_PASSWORD } from '../src/shared/product';
 
 export type DemoName = 'nadia' | 'tom' | 'grace' | 'luis';
+
+/**
+ * Every test closes the sessions it opened. An open document holds a live connection, and over plain HTTP a browser
+ * allows only about six per server, so documents left open would hold up the tests after them.
+ */
+export const test = base.extend<{ closeSessions: null }>({
+  closeSessions: [async ({ browser }, use) => {
+    await use(null);
+    await Promise.all(browser.contexts().map((context) => context.close()));
+  }, { auto: true }],
+});
 
 type SignedIn = Awaited<ReturnType<BrowserContext['storageState']>>;
 const signedIn = new Map<string, SignedIn>();
@@ -46,6 +57,12 @@ export async function openDocument(page: Page, id: string): Promise<Locator> {
 
 /** Waits until the server has confirmed every edit. */
 export const saved = (page: Page) => expect(page.locator('[data-save="saved"]')).toBeVisible();
+
+/** Opens one of our dropdowns by its name and picks an item. */
+export async function pickFrom(page: Page, list: string, item: string): Promise<void> {
+  await page.getByRole('combobox', { name: list }).click();
+  await page.getByRole('option', { name: item }).click();
+}
 
 /** Selects words in the document the way a person would see them. */
 export async function selectWords(page: Page, words: string): Promise<void> {

@@ -1,8 +1,8 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { settingsFor } from '../playwright.config';
-import { createDocument, openAs, openDocument, saved } from './support';
+import { createDocument, openAs, openDocument, saved, test } from './support';
 
 const PORT = '3400';
 const SERVER = `http://localhost:${PORT}`;

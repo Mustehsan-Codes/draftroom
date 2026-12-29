@@ -1,5 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
-import { createDocument, openAs, openDocument, saved, text } from './support';
+import { expect, type Page } from '@playwright/test';
+import { createDocument, openAs, openDocument, saved, text, test } from './support';
 
 const press = (page: Page, name: string) => page.getByRole('toolbar', { name: 'Formatting' }).getByRole('button', { name, exact: true }).click();
 

@@ -1,6 +1,6 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { SERVERS } from '../playwright.config';
-import { createDocument, openAs, openDocument, saved, selectWords, text } from './support';
+import { createDocument, openAs, openDocument, pickFrom, saved, selectWords, text, test } from './support';
 
 const words = (page: Page) => text(page).evaluate((root) => [...root.children].map((block) => {
   // Other people's cursors are drawn inside the text, but aren't part of it.
@@ -71,7 +71,7 @@ test('a changed role and removed access apply while the document is open', async
 
   await nadia.goto(`/documents/${id}`);
   await nadia.getByRole('button', { name: 'Share' }).click();
-  await nadia.getByRole('combobox', { name: 'Role for Tom Becker' }).selectOption('Viewer');
+  await pickFrom(nadia, 'Role for Tom Becker', 'Viewer');
   await expect(tom.getByText('You can read and export this document.')).toBeVisible();
   await expect(tom.getByRole('toolbar', { name: 'Formatting' })).toBeHidden();
   await expect(text(tom)).toHaveAttribute('contenteditable', 'false');

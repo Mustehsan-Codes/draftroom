@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
 import { SERVERS } from '../playwright.config';
-import { openAs, openDocument, saved, text } from './support';
+import { openAs, openDocument, pickFrom, saved, text, test } from './support';
 
 test('write, format, reload, share: the reviewer’s first five minutes', async ({ page, browser }) => {
   await page.goto('/');
@@ -36,10 +36,10 @@ test('write, format, reload, share: the reviewer’s first five minutes', async 
   await expect(page.getByRole('textbox', { name: 'Document title' })).toHaveValue(title);
 
   await page.getByRole('button', { name: 'Share' }).click();
-  await page.getByRole('searchbox', { name: 'Add someone' }).fill('Tom');
-  await page.getByRole('combobox', { name: 'Role for new people' }).selectOption('Editor');
-  await page.getByRole('button', { name: 'Add Tom Becker as editor' }).click();
-  await expect(page.getByRole('combobox', { name: 'Role for Tom Becker' })).toHaveValue('editor');
+  await pickFrom(page, 'Role for new people', 'Editor');
+  await page.getByRole('combobox', { name: 'Add someone' }).pressSequentially('beck to');
+  await page.getByRole('option', { name: 'Tom Becker' }).click();
+  await expect(page.getByRole('combobox', { name: 'Role for Tom Becker' })).toHaveText('Editor');
   await page.getByRole('button', { name: 'Done' }).click();
 
   const tom = await openAs(browser, 'tom');
@@ -95,7 +95,8 @@ test('find, copy, trash, restore and delete a document', async ({ browser }) => 
   await openDocument(page, id);
   await page.getByRole('link', { name: 'Back to documents' }).click();
 
-  await page.getByRole('searchbox', { name: 'Search documents' }).fill(title);
+  await page.getByRole('combobox', { name: 'Search documents' }).fill(title);
+  await page.keyboard.press('Escape');
   await expect(page.getByRole('link', { name: title })).toHaveCount(1);
   await page.getByRole('button', { name: `Actions for ${title}` }).click();
   await page.getByRole('menuitem', { name: 'Make a copy' }).click();
@@ -111,6 +112,7 @@ test('find, copy, trash, restore and delete a document', async ({ browser }) => 
   await page.getByRole('dialog').getByRole('button', { name: 'Delete forever' }).click();
   await expect(page.getByRole('button', { name: `Actions for ${title}` })).toHaveCount(0);
 
-  await page.getByRole('searchbox', { name: 'Search documents' }).fill('nothing-is-called-this');
+  await page.getByRole('combobox', { name: 'Search documents' }).fill('nothing-is-called-this');
+  await expect(page.getByText('No document has all of these words.')).toBeVisible();
   await expect(page.getByText('No matches')).toBeVisible();
 });
