@@ -1,6 +1,6 @@
 'use client';
 
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link2, X } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
@@ -8,11 +8,12 @@ import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
-import { inputStyle } from '@/components/ui/field';
 import { IconButton } from '@/components/ui/icon-button';
 import { Select } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Found, Suggest } from '@/components/ui/suggest';
 import { api, messageOf } from '@/lib/api';
+import { useSettled } from '@/lib/use-settled';
 import type { Collaborators, PersonWithEmail } from '@/shared/contracts';
 import { can, ROLE_DESCRIPTIONS, ROLE_LABELS, SHARE_ROLES, type Role, type ShareRole } from '@/shared/policy';
 
@@ -22,15 +23,7 @@ interface ShareDialogProps {
   onClose: () => void;
 }
 
-function RoleSelect({ value, onChange, label, disabled, className }: {
-  value: ShareRole; onChange: (role: ShareRole) => void; label: string; disabled?: boolean; className?: string;
-}) {
-  return (
-    <Select aria-label={label} value={value} disabled={disabled} className={className} onChange={(event) => onChange(event.target.value as ShareRole)}>
-      {SHARE_ROLES.map((role) => <option key={role} value={role}>{ROLE_LABELS[role]}</option>)}
-    </Select>
-  );
-}
+const ROLES = SHARE_ROLES.map((role) => ({ value: role, label: ROLE_LABELS[role], text: ROLE_DESCRIPTIONS[role] }));
 
 function PersonLine({ person, note, children }: { person: PersonWithEmail; note?: string; children?: ReactNode }) {
   return (
@@ -49,16 +42,17 @@ export function ShareDialog({ document, userId, onClose }: ShareDialogProps) {
   const client = useQueryClient();
   const searchId = useId();
   const [query, setQuery] = useState('');
+  const search = useSettled(query.trim(), 150);
   const [role, setRole] = useState<ShareRole>('viewer');
   const [busy, setBusy] = useState('');
   const mayManage = can(document.role, 'manageAccess');
   const key = ['document', document.id, 'shares'];
   const access = useQuery({ queryKey: key, queryFn: () => api<Collaborators>(`/api/documents/${document.id}/shares`) });
-  const term = query.trim();
   const found = useQuery({
-    queryKey: ['people', term],
-    queryFn: () => api<PersonWithEmail[]>(`/api/users?query=${encodeURIComponent(term)}`),
-    enabled: mayManage && term.length >= 2,
+    queryKey: ['people', search],
+    queryFn: () => api<PersonWithEmail[]>(`/api/users?query=${encodeURIComponent(search)}`),
+    enabled: mayManage,
+    placeholderData: keepPreviousData,
   });
   const already = new Set([access.data?.owner.id, ...(access.data?.people.map((person) => person.id) ?? [])]);
 
@@ -93,38 +87,29 @@ export function ShareDialog({ document, userId, onClose }: ShareDialogProps) {
         <section className="mt-5">
           <label htmlFor={searchId} className="mb-1.5 block text-sm font-medium">Add someone</label>
           <div className="flex gap-2">
-            <input
-              id={searchId} type="search" value={query} autoComplete="off" placeholder="Name or email"
-              onChange={(event) => setQuery(event.target.value)} className={inputStyle}
-            />
-            <RoleSelect label="Role for new people" value={role} onChange={setRole} className="min-h-11" />
+            <Suggest
+              id={searchId} listLabel="People" placeholder="Name or email" query={query} onQuery={setQuery} eager
+              items={found.data} error={found.isError ? messageOf(found.error) : undefined}
+              empty={search.includes('@') ? 'No account has this address. They need to register first.' : 'No one has that name. Try another spelling, or their whole email address.'}
+              keyOf={(person) => person.id} isOff={(person) => already.has(person.id)}
+              onPick={(person) => {
+                setQuery('');
+                void change(person.id, () => api(shares, { json: { userId: person.id, role } }), `${person.name} added as ${ROLE_LABELS[role].toLowerCase()}`);
+              }}
+            >
+              {(person) => (
+                <>
+                  <Avatar name={person.name} color={person.color} size={32} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium"><Found text={person.name} query={search} /></span>
+                    <span className="block truncate text-[0.8125rem] text-pencil">{person.email}</span>
+                  </span>
+                  <span className="shrink-0 text-[0.8125rem] text-pencil">{already.has(person.id) ? 'Has access' : `Add as ${ROLE_LABELS[role].toLowerCase()}`}</span>
+                </>
+              )}
+            </Suggest>
+            <Select label="Role for new people" value={role} onChange={setRole} options={ROLES} className="min-h-11 w-34" />
           </div>
-          {term.length >= 2 && (
-            <div className="mt-2 rounded-panel border border-rule bg-rail px-3.5" aria-live="polite">
-              {found.isPending ? <p className="py-3 text-sm text-pencil">Searching…</p>
-                : found.isError ? <p className="py-3 text-sm text-red">{messageOf(found.error)}</p>
-                : found.data.length === 0 ? <p className="py-3 text-sm text-pencil">No one found. For people outside the demo accounts, type their full email address.</p>
-                : (
-                  <ul className="divide-y divide-rule">
-                    {found.data.map((person) => (
-                      <PersonLine key={person.id} person={person}>
-                        {already.has(person.id) ? <span className="text-sm text-pencil">Has access</span> : (
-                          <Button
-                            variant="primary" busy={busy === person.id} aria-label={`Add ${person.name} as ${ROLE_LABELS[role].toLowerCase()}`}
-                            onClick={() => void change(person.id, async () => {
-                              await api(shares, { json: { userId: person.id, role } });
-                              setQuery('');
-                            }, `${person.name} added as ${ROLE_LABELS[role].toLowerCase()}`)}
-                          >
-                            Add
-                          </Button>
-                        )}
-                      </PersonLine>
-                    ))}
-                  </ul>
-                )}
-            </div>
-          )}
         </section>
       )}
 
@@ -141,8 +126,8 @@ export function ShareDialog({ document, userId, onClose }: ShareDialogProps) {
                 <PersonLine key={person.id} person={person} note={person.id === userId ? '(you)' : ''}>
                   {mayManage ? (
                     <>
-                      <RoleSelect
-                        label={`Role for ${person.name}`} value={person.role} disabled={busy === person.id}
+                      <Select
+                        label={`Role for ${person.name}`} value={person.role} disabled={busy === person.id} options={ROLES} className="w-34"
                         onChange={(next) => void change(person.id, () => api(`${shares}/${person.id}`, { method: 'PATCH', json: { role: next } }), `${person.name} is now ${ROLE_LABELS[next].toLowerCase()}`)}
                       />
                       <IconButton
@@ -157,11 +142,6 @@ export function ShareDialog({ document, userId, onClose }: ShareDialogProps) {
           )}
         {access.data?.people.length === 0 && <p className="py-2 text-sm text-pencil">Not shared with anyone yet.</p>}
       </section>
-      <dl className="mt-5 grid gap-x-5 gap-y-2 rounded-panel bg-desk px-4 py-3.5 text-sm sm:grid-cols-3">
-        {SHARE_ROLES.map((name) => (
-          <div key={name}><dt className="font-medium">{ROLE_LABELS[name]}</dt><dd className="text-pencil">{ROLE_DESCRIPTIONS[name]}</dd></div>
-        ))}
-      </dl>
       <div className="mt-6 flex justify-between gap-2">
         <Button onClick={() => void copyLink()}><Link2 size={16} aria-hidden /> Copy link</Button>
         <Button variant="primary" onClick={onClose}>Done</Button>

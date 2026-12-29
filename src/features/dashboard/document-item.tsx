@@ -1,12 +1,13 @@
 'use client';
 
-import { Copy, EllipsisVertical, FileText, FolderOpen, Lock, LogOut, Pencil, RotateCcw, Trash2, UserPlus, Users } from 'lucide-react';
+import { ArrowDown, ArrowUp, Copy, EllipsisVertical, FileText, FolderOpen, Lock, LogOut, Pencil, RotateCcw, Trash2, UserPlus, Users } from 'lucide-react';
 import Link from 'next/link';
 import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Menu, MenuItem, MenuLine } from '@/components/ui/menu';
 import { formatDate, formatFull, formatRecent } from '@/lib/format';
-import type { DocumentSummary } from '@/shared/contracts';
+import { cn } from '@/lib/cn';
+import { usualOrder, type DocumentSort, type DocumentSummary, type SortOrder } from '@/shared/contracts';
 import { can, ROLE_LABELS } from '@/shared/policy';
 
 export type DocumentAction = 'open' | 'rename' | 'share' | 'duplicate' | 'trash' | 'leave' | 'restore' | 'delete';
@@ -109,29 +110,58 @@ export function DocumentCard({ document, onAction }: ItemProps) {
 
 const COLUMNS = 'lg:grid-cols-[minmax(0,1fr)_10rem_9rem_8rem_9rem_2.25rem]';
 
-export function ListHeading() {
+export interface Sorting {
+  sort: DocumentSort;
+  order: SortOrder;
+  onSort: (next: { sort: DocumentSort; order: SortOrder }) => void;
+}
+
+const HEADINGS: { label: string; sort?: DocumentSort }[] = [
+  { label: 'Name', sort: 'title' }, { label: 'Owner' }, { label: 'Last edited', sort: 'edited' }, { label: 'Created', sort: 'created' }, { label: 'Access' },
+];
+
+/** A click sorts by that column, and a second click turns the order around. */
+export function ListHeading({ sort, order, onSort }: Sorting) {
   return (
-    <div className={`hidden gap-x-4 border-b border-rule bg-rail px-4 py-2.5 text-xs font-medium text-pencil lg:grid ${COLUMNS}`} aria-hidden>
-      <span>Name</span><span>Owner</span><span>Last edited</span><span>Created</span><span>Access</span>
+    <div role="rowgroup" className="hidden border-b border-rule bg-rail px-4 text-xs font-medium text-pencil lg:block">
+      <div role="row" className={cn('grid items-center gap-x-4', COLUMNS)}>
+        {HEADINGS.map(({ label, sort: own }) => {
+          const on = own === sort;
+          const Arrow = order === 'asc' ? ArrowUp : ArrowDown;
+          return (
+            <div key={label} role="columnheader" aria-sort={on ? (order === 'asc' ? 'ascending' : 'descending') : undefined}>
+              {own ? (
+                <button
+                  type="button" onClick={() => onSort({ sort: own, order: on ? (order === 'asc' ? 'desc' : 'asc') : usualOrder(own) })}
+                  className={cn('group -ml-2 inline-flex min-h-10 items-center gap-1 rounded-md px-2 transition-colors hover:text-ink', on && 'text-ink')}
+                >
+                  {label}<Arrow size={13} className={on ? '' : 'opacity-0 group-hover:opacity-50 group-focus-visible:opacity-50'} aria-hidden />
+                </button>
+              ) : label}
+            </div>
+          );
+        })}
+        <div role="columnheader"><span className="sr-only">Actions</span></div>
+      </div>
     </div>
   );
 }
 
 export function DocumentRow({ document, onAction }: ItemProps) {
   return (
-    <li className={`relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 px-4 py-2.5 transition-colors hover:bg-rail ${COLUMNS}`}>
-      <div className="flex min-w-0 items-center gap-3">
+    <div role="row" className={cn('relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 px-4 py-2.5 transition-colors hover:bg-rail', COLUMNS)}>
+      <div role="cell" className="flex min-w-0 items-center gap-3">
         <span className="grid size-9 shrink-0 place-items-center rounded-control bg-green-wash text-green" aria-hidden><FileText size={18} /></span>
         <div className="min-w-0">
-          <h3 className="truncate"><TitleLink document={document} /></h3>
+          <p className="truncate"><TitleLink document={document} /></p>
           <p className="truncate text-sm text-pencil lg:hidden">{document.role === 'owner' ? 'You' : document.owner.name} · <Changed document={document} /></p>
         </div>
       </div>
-      <span className="hidden text-sm text-pencil lg:block"><Owner document={document} /></span>
-      <span className="hidden text-sm text-pencil lg:block"><Changed document={document} bare /></span>
-      <span className="hidden text-sm text-pencil lg:block">{formatDate(document.createdAt)}</span>
-      <span className="hidden lg:block"><Access document={document} /></span>
-      <ItemMenu document={document} onAction={onAction} />
-    </li>
+      <div role="cell" className="hidden text-sm text-pencil lg:block"><Owner document={document} /></div>
+      <div role="cell" className="hidden text-sm text-pencil lg:block"><Changed document={document} bare /></div>
+      <div role="cell" className="hidden text-sm text-pencil lg:block">{formatDate(document.createdAt)}</div>
+      <div role="cell" className="hidden lg:block"><Access document={document} /></div>
+      <div role="cell"><ItemMenu document={document} onAction={onAction} /></div>
+    </div>
   );
 }

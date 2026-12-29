@@ -1,17 +1,24 @@
-import { keepPreviousData, useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
-import type { DocumentPage, DocumentSort, DocumentView } from '@/shared/contracts';
+import type { DocumentPage, DocumentSort, DocumentView, SortOrder } from '@/shared/contracts';
 
-export function useDocuments(view: DocumentView, search: string, sort: DocumentSort) {
-  return useInfiniteQuery({
-    queryKey: ['documents', view, search, sort],
-    queryFn: ({ pageParam }) => {
-      const query = new URLSearchParams({ view, sort, ...(search && { search }), ...(pageParam && { cursor: pageParam }) });
-      return api<DocumentPage>(`/api/documents?${query}`);
-    },
-    initialPageParam: '',
-    getNextPageParam: (last) => last.nextCursor,
+export interface ListRequest {
+  view: DocumentView;
+  search: string;
+  sort: DocumentSort;
+  order: SortOrder;
+  page: number;
+  pageSize: number;
+}
+
+/** One page of documents. The page before stays in sight until the next one is there. */
+export function useDocuments(request: ListRequest, enabled = true) {
+  const query = new URLSearchParams(Object.entries(request).map(([key, value]) => [key, String(value)]));
+  return useQuery({
+    queryKey: ['documents', request],
+    queryFn: () => api<DocumentPage>(`/api/documents?${query}`),
     placeholderData: keepPreviousData,
+    enabled,
   });
 }
 

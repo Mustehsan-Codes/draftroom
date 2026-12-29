@@ -12,16 +12,23 @@ const commentBody = z.string().trim().min(1, 'Write something first.').max(LIMIT
 export const DOCUMENT_VIEWS = ['all', 'mine', 'shared', 'trash'] as const;
 export type DocumentView = (typeof DOCUMENT_VIEWS)[number];
 
-export const DOCUMENT_SORTS = ['edited', 'created', 'title'] as const;
+/** `match` is for suggestions: documents with the words in their title come first. */
+export const DOCUMENT_SORTS = ['edited', 'created', 'title', 'match'] as const;
 export type DocumentSort = (typeof DOCUMENT_SORTS)[number];
+export type SortOrder = 'asc' | 'desc';
+/** What people expect at first: titles from A, dates from the newest. */
+export const usualOrder = (sort: DocumentSort): SortOrder => (sort === 'title' ? 'asc' : 'desc');
+export const PAGE_SIZES = [12, 24, 48] as const;
 
 export const listDocumentsInput = z.object({
   view: z.enum(DOCUMENT_VIEWS).default('all'),
+  /** Words in any order. Each has to be in the title or the text. */
   search: z.string().trim().max(200).default(''),
   sort: z.enum(DOCUMENT_SORTS).default('edited'),
-  /** Where the previous page ended: the value it was sorted by, a dot, and the document's id. */
-  cursor: z.string().max(1000).regex(/\.[0-9a-f-]{36}$/).optional(),
-}).refine(({ sort, cursor }) => !cursor || sort === 'title' || /^\d{1,15}\./.test(cursor), { path: ['cursor'], message: 'This page marker is not valid.' });
+  order: z.enum(['asc', 'desc']).optional(),
+  page: z.coerce.number().int().min(1).max(100_000).default(1),
+  pageSize: z.coerce.number().int().min(1).max(PAGE_SIZES[2]).default(PAGE_SIZES[0]),
+});
 export const createDocumentInput = z.object({ title: title.default('Untitled document') });
 export const renameDocumentInput = z.object({ title });
 
@@ -36,7 +43,8 @@ export const syncInput = z.object({
   presence: z.object({ cursor: z.object({ anchor: position, head: position }).nullable() }).nullable().optional(),
 });
 
-export const peopleSearchInput = z.object({ query: z.string().trim().min(2).max(200) });
+/** Without a query: people the caller is likely to share with. */
+export const peopleSearchInput = z.object({ query: z.string().trim().max(200).default('') });
 export const addShareInput = z.object({ userId: z.string().min(1).max(100), role: z.enum(SHARE_ROLES) });
 export const changeShareInput = z.object({ role: z.enum(SHARE_ROLES) });
 
@@ -70,6 +78,7 @@ export interface Person {
 }
 
 export interface PersonWithEmail extends Person {
+  /** Partly hidden ("mu•••n@example.com") unless it belongs to the reader or to a demo account. */
   email: string;
 }
 
@@ -87,7 +96,10 @@ export interface DocumentSummary {
 
 export interface DocumentPage {
   items: DocumentSummary[];
-  nextCursor: string | null;
+  /** The page these are on: the last one, if the page that was asked for no longer exists. */
+  page: number;
+  /** The number of documents on all pages together. */
+  total: number;
 }
 
 export interface Attachment {

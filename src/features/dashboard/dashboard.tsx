@@ -1,20 +1,23 @@
 'use client';
 
-import { ArrowUpDown, CloudAlert, FileUp, LayoutGrid, List, Plus, Search, X } from 'lucide-react';
+import { ArrowUpDown, CloudAlert, FileText, FileUp, LayoutGrid, List, Plus, Search } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Notice } from '@/components/notice';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/dialog';
-import { inputStyle } from '@/components/ui/field';
 import { Menu, MenuChoices, MenuNote } from '@/components/ui/menu';
+import { Pagination } from '@/components/ui/pagination';
 import { Segmented } from '@/components/ui/segmented';
+import { Found, Suggest } from '@/components/ui/suggest';
 import { ImportDialog } from '@/features/files/import-dialog';
 import { ShareDialog } from '@/features/sharing/share-dialog';
 import { messageOf } from '@/lib/api';
 import { cn } from '@/lib/cn';
-import type { DocumentSort, DocumentSummary, DocumentView, PersonWithEmail } from '@/shared/contracts';
+import { formatRecent } from '@/lib/format';
+import { useSettled } from '@/lib/use-settled';
+import { PAGE_SIZES, type DocumentSort, type DocumentSummary, type DocumentView, type PersonWithEmail } from '@/shared/contracts';
 import type { DocumentAction } from './document-item';
 import { DocumentList, EmptyList, LoadingList, type Layout } from './document-list';
 import {
@@ -22,8 +25,11 @@ import {
 } from './queries';
 import { RenameDialog } from './rename-dialog';
 import { Sidebar, VIEWS } from './sidebar';
+import { useListState } from './use-list-state';
 
 const LAYOUT_KEY = 'draftroom:layout';
+/** How many documents the search field suggests. The list below it shows them all. */
+const SUGGESTIONS = 6;
 const LAYOUTS = [{ value: 'grid', label: 'Grid', icon: LayoutGrid }, { value: 'list', label: 'List', icon: List }] as const;
 const SORTS: { value: DocumentSort; label: string }[] = [
   { value: 'edited', label: 'Last edited' },
@@ -44,30 +50,24 @@ function useLayout(): [Layout, (layout: Layout) => void] {
   }];
 }
 
-/** The value once it has stopped changing, so typing doesn't send a request per letter. */
-function useSettled(value: string, delay = 250): string {
-  const [settled, setSettled] = useState(value);
-  useEffect(() => {
-    const timer = setTimeout(() => setSettled(value), delay);
-    return () => clearTimeout(timer);
-  }, [value, delay]);
-  return settled;
-}
-
 type OpenDialog = { kind: 'rename' | 'share' | 'delete' | 'leave'; document: DocumentSummary };
 
 export function Dashboard({ user, view }: { user: PersonWithEmail; view: DocumentView }) {
   const router = useRouter();
   const refresh = useRefreshDocuments();
   const [layout, setLayout] = useLayout();
-  const [sort, setSort] = useState<DocumentSort>('edited');
-  const [query, setQuery] = useState('');
-  const search = useSettled(query.trim());
+  const { search, sort, order, page, pageSize, change } = useListState();
+  const [query, setQuery] = useState(search);
+  const settled = useSettled(query.trim());
+  useEffect(() => {
+    if (settled !== search) change({ search: settled });
+  }, [settled, search, change]);
   const [importing, setImporting] = useState(false);
   const [creating, setCreating] = useState(false);
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
-  const list = useDocuments(view, search, sort);
-  const items = list.data?.pages.flatMap((page) => page.items) ?? [];
+  const list = useDocuments({ view, search, sort, order, page, pageSize });
+  const items = list.data?.items ?? [];
+  const matches = useDocuments({ view, search: settled, sort: 'match', order: 'desc', page: 1, pageSize: SUGGESTIONS }, settled !== '');
 
   const attempt = async (work: () => Promise<unknown>) => {
     try {
@@ -108,6 +108,7 @@ export function Dashboard({ user, view }: { user: PersonWithEmail; view: Documen
     }
   };
 
+  const sortLabel = SORTS.find((option) => option.value === sort)?.label;
   const createButton = (className?: string) => (
     <Button variant="primary" className={className} busy={creating} onClick={() => void create()}>{!creating && <Plus size={18} aria-hidden />} New document</Button>
   );
@@ -129,28 +130,33 @@ export function Dashboard({ user, view }: { user: PersonWithEmail; view: Documen
           </div>
 
           <div className="mt-6 flex items-center gap-2.5">
-            <div className="relative max-w-md flex-1">
-              <Search size={17} className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-pencil" aria-hidden />
-              <input
-                type="search" aria-label="Search documents" placeholder="Search documents" value={query}
-                onChange={(event) => setQuery(event.target.value)} className={cn(inputStyle, 'pr-11 pl-10 [&::-webkit-search-cancel-button]:hidden')}
-              />
-              {query && (
-                <button type="button" aria-label="Clear search" onClick={() => setQuery('')} className="absolute top-1/2 right-1 inline-grid size-9 -translate-y-1/2 place-items-center rounded-md text-pencil hover:bg-ink/7 hover:text-ink">
-                  <X size={16} aria-hidden />
-                </button>
+            <Suggest
+              label="Search documents" listLabel="Matching documents" placeholder="Search documents" icon={Search} className="max-w-md"
+              query={query} onQuery={setQuery} items={matches.data?.items} error={matches.isError ? messageOf(matches.error) : undefined}
+              empty="No document has all of these words." keyOf={(document) => document.id}
+              // A document in Trash can't be opened, so it is shown in the list instead.
+              onPick={(document) => { if (document.deletedAt) setQuery(document.title); else router.push(`/documents/${document.id}`); }}
+            >
+              {(document) => (
+                <>
+                  <FileText size={18} className="shrink-0 text-green" aria-hidden />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium"><Found text={document.title} query={settled} /></span>
+                    <span className="block truncate text-[0.8125rem] text-pencil">{document.role === 'owner' ? 'You' : document.owner.name} · {formatRecent(document.updatedAt)}</span>
+                  </span>
+                </>
               )}
-            </div>
+            </Suggest>
             <div className="ml-auto flex items-center gap-1.5">
               <Menu
                 trigger={
-                  <Button variant="quiet" className="px-3 text-pencil" aria-label={`Sort by: ${SORTS.find((option) => option.value === sort)!.label}`}>
-                    <ArrowUpDown size={16} aria-hidden /><span className="hidden lg:inline">{SORTS.find((option) => option.value === sort)!.label}</span>
+                  <Button variant="quiet" className="px-3 text-pencil" aria-label={`Sort by: ${sortLabel}`}>
+                    <ArrowUpDown size={16} aria-hidden /><span className="hidden lg:inline">{sortLabel}</span>
                   </Button>
                 }
               >
                 <MenuNote>Sort by</MenuNote>
-                <MenuChoices value={sort} onChange={setSort} options={SORTS} />
+                <MenuChoices value={sort} onChange={(next) => change({ sort: next })} options={SORTS} />
               </Menu>
               <Segmented label="Layout" value={layout} onChange={setLayout} options={LAYOUTS} />
             </div>
@@ -166,12 +172,16 @@ export function Dashboard({ user, view }: { user: PersonWithEmail; view: Documen
                 </div>
               )
               : items.length === 0 ? <div className="py-14"><EmptyList view={view} search={search} onClearSearch={() => setQuery('')}>{importButton}{createButton()}</EmptyList></div>
-              : <DocumentList items={items} layout={layout} onAction={act} />}
-            {list.hasNextPage && (
-              <div className="mt-8 text-center">
-                <Button busy={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()}>Show more</Button>
-              </div>
-            )}
+              : (
+                <div className={cn('transition-opacity', list.isPlaceholderData && 'opacity-60', layout === 'list' && 'overflow-hidden rounded-panel border border-rule bg-page shadow-raised')}>
+                  <DocumentList items={items} layout={layout} sort={sort} order={order} onSort={(next) => change(next)} onAction={act} />
+                  <Pagination
+                    page={list.data.page} pageSize={pageSize} total={list.data.total} sizes={PAGE_SIZES}
+                    onPage={(next) => { change({ page: next }); window.scrollTo({ top: 0 }); }} onPageSize={(size) => change({ pageSize: size })}
+                    className={layout === 'list' ? 'border-t border-rule bg-rail px-4 py-2.5' : 'mt-6'}
+                  />
+                </div>
+              )}
           </div>
         </div>
       </main>

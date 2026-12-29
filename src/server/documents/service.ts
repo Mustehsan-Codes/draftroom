@@ -1,19 +1,22 @@
-import { and, asc, desc, eq, gt, ilike, isNotNull, isNull, lt, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, ilike, isNotNull, isNull, or, sql, type SQL } from 'drizzle-orm';
 import * as Y from 'yjs';
 import type { z } from 'zod';
-import type { DocumentDetail, DocumentPage, DocumentSort, DocumentWithContent, listDocumentsInput } from '@/shared/contracts';
+import { usualOrder, type DocumentDetail, type DocumentPage, type DocumentWithContent, type listDocumentsInput } from '@/shared/contracts';
 import { LIMITS } from '@/shared/product';
 import { db } from '../db/client';
 import { attachments, documentShares, documents, user } from '../db/schema';
 import { conflict, notFound } from '../http/errors';
+import { wordsOf } from '../search';
 import { authorize } from './access';
 import { createDocument, foldDocument, loadDocument, yDocToContent } from './store';
 
 const PREVIEW_LENGTH = 220;
 
+type ListInput = z.infer<typeof listDocumentsInput>;
+
 const sharedWithMe = (userId: string) => and(eq(documentShares.documentId, documents.id), eq(documentShares.userId, userId));
 
-function inView(view: z.infer<typeof listDocumentsInput>['view'], userId: string): SQL | undefined {
+function inView(view: ListInput['view'], userId: string): SQL | undefined {
   const mine = eq(documents.ownerId, userId);
   const shared = isNotNull(documentShares.role);
   switch (view) {
@@ -24,17 +27,15 @@ function inView(view: z.infer<typeof listDocumentsInput>['view'], userId: string
   }
 }
 
-/** How the list is ordered, and how to continue after the last row of a page. Documents that tie are ordered by id. */
-function inOrder(sort: DocumentSort, cursor?: string): { orderBy: SQL[]; after?: SQL } {
-  const value = cursor?.slice(0, -37) ?? '';
-  const id = cursor?.slice(-36) ?? '';
-  if (sort === 'title') {
-    const key = sql<string>`lower(${documents.title})`;
-    return { orderBy: [asc(key), asc(documents.id)], after: cursor ? or(gt(key, value), and(eq(key, value), gt(documents.id, id))) : undefined };
+/** Documents that tie are ordered by id, so none is repeated or skipped between pages. */
+function inOrder({ sort, order = usualOrder(sort) }: ListInput, words: string[]): SQL[] {
+  if (sort === 'match') {
+    const inTitle = and(...words.map((word) => ilike(documents.title, word))) ?? sql`true`;
+    return [desc(inTitle), desc(documents.updatedAt), desc(documents.id)];
   }
-  const key = sort === 'created' ? documents.createdAt : documents.updatedAt;
-  const time = new Date(Number(value));
-  return { orderBy: [desc(key), desc(documents.id)], after: cursor ? or(lt(key, time), and(eq(key, time), lt(documents.id, id))) : undefined };
+  const key = { edited: documents.updatedAt, created: documents.createdAt, title: sql`lower(${documents.title})` }[sort];
+  const direction = order === 'asc' ? asc : desc;
+  return [direction(key), direction(documents.id)];
 }
 
 /** Search and previews read `plain_text`, which trails the edit log slightly. Bring it up to date first. */
@@ -48,20 +49,16 @@ async function refreshText(userId: string): Promise<void> {
   await Promise.all(behind.map((row) => foldDocument(db(), row.id)));
 }
 
-export async function listDocuments(userId: string, input: z.infer<typeof listDocumentsInput>): Promise<DocumentPage> {
+export async function listDocuments(userId: string, input: ListInput): Promise<DocumentPage> {
   await refreshText(userId);
-  const conditions = [inView(input.view, userId)];
-  if (input.search) {
-    const pattern = `%${input.search.replace(/[\\%_]/g, '\\$&')}%`;
-    conditions.push(or(ilike(documents.title, pattern), ilike(documents.plainText, pattern)));
-  }
-  const { orderBy, after } = inOrder(input.sort, input.cursor);
-  conditions.push(after);
+  const words = wordsOf(input.search).map((word) => `%${word}%`);
+  const found = and(inView(input.view, userId), ...words.map((word) => or(ilike(documents.title, word), ilike(documents.plainText, word))));
+  const [{ total } = { total: 0 }] = await db().select({ total: count() }).from(documents).leftJoin(documentShares, sharedWithMe(userId)).where(found);
+  const page = Math.min(input.page, Math.max(1, Math.ceil(total / input.pageSize)));
   const rows = await db()
     .select({
       id: documents.id,
       title: documents.title,
-      titleKey: sql<string>`lower(${documents.title})`,
       preview: sql<string>`left(${documents.plainText}, ${PREVIEW_LENGTH})`,
       owner: { id: user.id, name: user.name, color: user.color },
       shareRole: documentShares.role,
@@ -73,14 +70,12 @@ export async function listDocuments(userId: string, input: z.infer<typeof listDo
     .from(documents)
     .innerJoin(user, eq(user.id, documents.ownerId))
     .leftJoin(documentShares, sharedWithMe(userId))
-    .where(and(...conditions))
-    .orderBy(...orderBy)
-    .limit(LIMITS.pageSize + 1);
-  const page = rows.slice(0, LIMITS.pageSize);
-  const last = rows.length > page.length ? page.at(-1) : undefined;
-  const lastValue = last && { edited: last.updatedAt.getTime(), created: last.createdAt.getTime(), title: last.titleKey }[input.sort];
+    .where(found)
+    .orderBy(...inOrder(input, words))
+    .limit(input.pageSize)
+    .offset((page - 1) * input.pageSize);
   return {
-    items: page.map(({ id, title, preview, owner, sharedWith, shareRole, createdAt, updatedAt, deletedAt }) => ({
+    items: rows.map(({ id, title, preview, owner, sharedWith, shareRole, createdAt, updatedAt, deletedAt }) => ({
       id,
       title,
       preview,
@@ -91,7 +86,8 @@ export async function listDocuments(userId: string, input: z.infer<typeof listDo
       updatedAt: updatedAt.toISOString(),
       deletedAt: deletedAt?.toISOString() ?? null,
     })),
-    nextCursor: last ? `${lastValue}.${last.id}` : null,
+    page,
+    total,
   };
 }
 

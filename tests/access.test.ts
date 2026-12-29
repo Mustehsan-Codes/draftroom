@@ -169,17 +169,27 @@ describe('sharing', () => {
     expect(body.people.map((person) => person.role).sort()).toEqual(['commenter', 'editor']);
   });
 
-  test('strangers can be found only by their exact email address', async () => {
+  test('people are found by name in any word order, but nobody’s address is given away', async () => {
     const loner = await newUser('Quentin Quiet');
-    const search = async (query: string) =>
-      (await people.stranger.call<PersonWithEmail[]>(usersRoute.GET, 'GET', { query: `?query=${encodeURIComponent(query)}` })).body.map((person) => person.name);
-    expect(await search('Quentin')).toEqual([]);
+    const search = async (query: string, as = people.stranger) =>
+      (await as.call<PersonWithEmail[]>(usersRoute.GET, 'GET', { query: `?query=${encodeURIComponent(query)}` })).body;
+    for (const query of ['quen', 'quiet quentin', 'q']) expect((await search(query)).map((person) => person.name)).toEqual(['Quentin Quiet']);
+    const [found] = await search('quentin');
+    expect(found!.email).toContain('•••');
+    expect(found!.email).not.toBe(loner.email);
+    // Part of an address finds nobody. Otherwise it could be guessed letter by letter.
     expect(await search(loner.email.slice(0, -1))).toEqual([]);
-    expect(await search(loner.email)).toEqual(['Quentin Quiet']);
-    // People who already share a document can find each other by name.
-    await setUp();
-    const known = (await people.editor.call<PersonWithEmail[]>(usersRoute.GET, 'GET', { query: '?query=owner' })).body.map((person) => person.name);
-    expect(known).toEqual(['owner']);
+    expect(await search(loner.email)).toMatchObject([{ name: 'Quentin Quiet', email: loner.email }]);
+
+    // Sharing with someone doesn't reveal it either.
+    const { id } = await setUp();
+    await people.owner.call(sharesRoute.POST, 'POST', { params: { id }, json: { userId: loner.id, role: 'viewer' } });
+    const listed = async (as: TestUser) => (await as.call<Collaborators>(sharesRoute.GET, 'GET', { params: { id } })).body.people.find((person) => person.id === loner.id);
+    expect((await listed(people.owner))!.email).toContain('•••');
+    expect((await listed(loner))!.email).toBe(loner.email);
+    // Without a query, only people who already share a document are suggested.
+    expect((await search('', loner)).map((person) => person.name)).toEqual(['owner']);
+    expect(await search('', await newUser('New Here'))).toEqual([]);
   });
 });
 

@@ -6,7 +6,7 @@ import { Notice } from '@/components/notice';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { DocumentSummary, DocumentView } from '@/shared/contracts';
-import { DocumentCard, DocumentRow, ListHeading, type DocumentAction } from './document-item';
+import { DocumentCard, DocumentRow, ListHeading, type DocumentAction, type Sorting } from './document-item';
 import { VIEWS } from './sidebar';
 
 export type Layout = 'grid' | 'list';
@@ -14,21 +14,29 @@ export type Layout = 'grid' | 'list';
 const GRID = 'grid gap-4 sm:grid-cols-2 xl:grid-cols-3';
 const LIST = 'overflow-hidden rounded-panel border border-rule bg-page shadow-raised';
 
-interface DocumentListProps {
+interface DocumentListProps extends Sorting {
   items: DocumentSummary[];
   layout: Layout;
   onAction: (document: DocumentSummary, action: DocumentAction) => void;
 }
 
-export function DocumentList({ items, layout, onAction }: DocumentListProps) {
-  const Item = layout === 'grid' ? DocumentCard : DocumentRow;
+export function DocumentList({ items, layout, onAction, ...sorting }: DocumentListProps) {
+  if (layout === 'grid') {
+    return (
+      <>
+        <h2 className="sr-only">Documents</h2>
+        <ul className={GRID}>
+          {items.map((document) => <DocumentCard key={document.id} document={document} onAction={(action) => onAction(document, action)} />)}
+        </ul>
+      </>
+    );
+  }
   return (
-    <div className={layout === 'list' ? LIST : undefined}>
-      <h2 className="sr-only">Documents</h2>
-      {layout === 'list' && <ListHeading />}
-      <ul className={layout === 'grid' ? GRID : 'divide-y divide-rule'}>
-        {items.map((document) => <Item key={document.id} document={document} onAction={(action) => onAction(document, action)} />)}
-      </ul>
+    <div role="table" aria-label="Documents">
+      <ListHeading {...sorting} />
+      <div role="rowgroup" className="divide-y divide-rule">
+        {items.map((document) => <DocumentRow key={document.id} document={document} onAction={(action) => onAction(document, action)} />)}
+      </div>
     </div>
   );
 }

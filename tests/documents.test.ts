@@ -77,33 +77,41 @@ describe('lists and search', () => {
     expect(await list(owner, `?search=${encodeURIComponent('%')}`)).toEqual(['Budget']);
   });
 
+  test('finds words in any order, and suggests matching titles first', async () => {
+    const tester = await newUser('Tess Tester');
+    await createDocument(database, { ownerId: tester.id, title: 'Testing area' });
+    await createDocument(database, { ownerId: tester.id, title: 'Area map' });
+    await createDocument(database, { ownerId: tester.id, title: 'Plans', content: textContent('An area for testing') });
+    const search = async (query: string) => (await list(tester, `?${new URLSearchParams({ sort: 'match', search: query })}`));
+    expect(await search('area testing')).toEqual(['Testing area', 'Plans']);
+    expect(await search('AREA')).toEqual(['Area map', 'Testing area', 'Plans']);
+    expect(await search('te ar')).toEqual(['Testing area', 'Plans']);
+    expect(await search('area missing')).toEqual([]);
+  });
+
   test('pages through a long list without repeating or skipping', async () => {
     const collector = await newUser('Cora Collector');
     for (let index = 0; index < 30; index += 1) await createDocument(database, { ownerId: collector.id, title: `Note ${index}` });
-    const first = (await collector.call<DocumentPage>(documentsRoute.GET, 'GET')).body;
-    const second = (await collector.call<DocumentPage>(documentsRoute.GET, 'GET', { query: `?cursor=${first.nextCursor}` })).body;
-    expect([first.items.length, second.items.length, second.nextCursor]).toEqual([24, 6, null]);
-    expect(new Set([...first.items, ...second.items].map((item) => item.id)).size).toBe(30);
+    const page = async (query: string) => (await collector.call<DocumentPage>(documentsRoute.GET, 'GET', { query })).body;
+    const pages = [await page(''), await page('?page=2'), await page('?page=3')];
+    expect(pages.map((one) => [one.page, one.items.length, one.total])).toEqual([[1, 12, 30], [2, 12, 30], [3, 6, 30]]);
+    expect(new Set(pages.flatMap((one) => one.items).map((item) => item.id)).size).toBe(30);
+    expect((await page('?pageSize=24&page=2')).items).toHaveLength(6);
+    // A page that is gone, for example after its last document was deleted, gives the last page there is.
+    expect(await page('?page=9')).toMatchObject({ page: 3, total: 30 });
+    for (const query of ['?page=0', '?page=x', '?pageSize=1000']) expect((await collector.call(documentsRoute.GET, 'GET', { query })).status).toBe(422);
   });
 
   test('sorts by title or by creation date across pages', async () => {
     const librarian = await newUser('Lena Librarian');
     const titles = Array.from({ length: 27 }, (_, index) => `${index % 2 ? 'Report' : 'report'} v1.${String((index * 7) % 27).padStart(2, '0')}`);
     for (const title of titles) await createDocument(database, { ownerId: librarian.id, title });
-    const all = async (sort: string) => {
-      const found: string[] = [];
-      for (let cursor: string | null = ''; cursor !== null;) {
-        const query: string = `?${new URLSearchParams({ sort, ...(cursor && { cursor }) })}`;
-        const { body } = await librarian.call<DocumentPage>(documentsRoute.GET, 'GET', { query });
-        found.push(...body.items.map((item) => item.title));
-        cursor = body.nextCursor;
-      }
-      return found;
-    };
-    expect(await all('title')).toEqual([...titles].sort((a, b) => (a.toLowerCase() < b.toLowerCase() ? -1 : 1)));
-    expect((await all('created')).toSorted()).toEqual(titles.toSorted());
-    const wrong = { query: `?cursor=not-a-date.${crypto.randomUUID()}` };
-    expect((await librarian.call(documentsRoute.GET, 'GET', wrong)).status).toBe(422);
+    const all = async (query: string) => (await Promise.all([1, 2, 3].map((page) => list(librarian, `?${query}&page=${page}`)))).flat();
+    const fromA = [...titles].sort((a, b) => (a.toLowerCase() < b.toLowerCase() ? -1 : 1));
+    expect(await all('sort=title')).toEqual(fromA);
+    expect(await all('sort=title&order=desc')).toEqual(fromA.toReversed());
+    expect(await all('sort=created')).toEqual((await all('sort=created&order=asc')).toReversed());
+    expect((await all('sort=created')).toSorted()).toEqual(titles.toSorted());
   });
 });
 

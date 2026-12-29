@@ -1,4 +1,4 @@
-import { and, asc, eq, ilike, ne, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, ilike, ne, or, sql } from 'drizzle-orm';
 import type { Collaborators, PersonWithEmail } from '@/shared/contracts';
 import type { ShareRole } from '@/shared/policy';
 import { db } from '../db/client';
@@ -6,36 +6,51 @@ import { documentShares, documents, user } from '../db/schema';
 import { conflict, forbidden, notFound } from '../http/errors';
 import { authorize } from '../documents/access';
 import { touch } from '../documents/store';
+import { wordsOf } from '../search';
 
-const personColumns = { id: user.id, name: user.name, email: user.email, color: user.color };
+const personColumns = { id: user.id, name: user.name, email: user.email, color: user.color, isDemo: user.isDemo };
 
 /**
- * Finds people to share with. Anyone can register, so the directory isn't open: results are the demo accounts,
- * people the caller already shares a document with, or an exact email address.
+ * Anyone can register, so finding someone or sharing with them must not reveal their address. Enough is left
+ * to tell two people with the same name apart.
+ */
+function shortAddress(email: string): string {
+  const [name = '', domain] = email.split('@');
+  return `${name.slice(0, name.length > 4 ? 2 : 1)}•••${name.length > 4 ? name.slice(-1) : ''}@${domain}`;
+}
+
+type FoundPerson = PersonWithEmail & { isDemo: boolean };
+/** `known` is an address the reader has already shown to know. */
+const shownTo = (known: string, { isDemo, ...person }: FoundPerson): PersonWithEmail =>
+  ({ ...person, email: isDemo || person.email === known ? person.email : shortAddress(person.email) });
+
+/**
+ * Finds people to share with: by the words of their name in any order, or by their whole email address. Part of an
+ * address finds demo accounts only; otherwise someone could guess an address letter by letter. Without a query, the
+ * result is people the caller already shares a document with, and the demo accounts.
  */
 export async function searchPeople(callerId: string, query: string): Promise<PersonWithEmail[]> {
-  const pattern = `%${query.replace(/[\\%_]/g, '\\$&')}%`;
+  const address = query.toLowerCase();
   const alreadyConnected = sql`exists (
     select 1 from ${documents} as d join ${documentShares} as s on s.document_id = d.id
     where (d.owner_id = ${callerId} and s.user_id = ${user.id}) or (d.owner_id = ${user.id} and s.user_id = ${callerId})
   )`;
-  return db()
+  const matches = wordsOf(query).map((word) => or(
+    ilike(sql`' ' || ${user.name}`, `% ${word}%`),
+    and(eq(user.isDemo, true), ilike(user.email, `${word}%`)),
+  ));
+  const people = await db()
     .select(personColumns)
     .from(user)
-    .where(and(
-      ne(user.id, callerId),
-      or(
-        eq(user.email, query.toLowerCase()),
-        and(or(ilike(user.name, pattern), ilike(user.email, pattern)), or(eq(user.isDemo, true), alreadyConnected)),
-      ),
-    ))
-    .orderBy(asc(user.name))
+    .where(and(ne(user.id, callerId), query ? or(eq(user.email, address), and(...matches)) : or(alreadyConnected, eq(user.isDemo, true))))
+    .orderBy(desc(alreadyConnected), desc(user.isDemo), asc(user.name))
     .limit(8);
+  return people.map((person) => shownTo(address, person));
 }
 
 export async function listCollaborators(callerId: string, documentId: string): Promise<Collaborators> {
   const { ownerId } = await authorize(db(), documentId, callerId, 'view');
-  const [[owner], people] = await Promise.all([
+  const [[owner], people, [caller]] = await Promise.all([
     db().select(personColumns).from(user).where(eq(user.id, ownerId)),
     db()
       .select({ ...personColumns, role: documentShares.role })
@@ -43,9 +58,10 @@ export async function listCollaborators(callerId: string, documentId: string): P
       .innerJoin(user, eq(user.id, documentShares.userId))
       .where(eq(documentShares.documentId, documentId))
       .orderBy(asc(user.name)),
+    db().select({ email: user.email }).from(user).where(eq(user.id, callerId)),
   ]);
-  if (!owner) throw notFound();
-  return { owner, people };
+  if (!owner || !caller) throw notFound();
+  return { owner: shownTo(caller.email, owner), people: people.map(({ role, ...person }) => ({ ...shownTo(caller.email, person), role })) };
 }
 
 export async function shareDocument(callerId: string, documentId: string, personId: string, role: ShareRole): Promise<void> {
