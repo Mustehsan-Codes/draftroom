@@ -6,7 +6,6 @@ import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Field, FormError } from '@/components/ui/field';
-import { usePreloadedEditor } from '@/features/editor/editor-loader';
 import { ROLE_LABELS } from '@/shared/policy';
 import { DEMO_PASSWORD, DEMO_PEOPLE } from '@/shared/product';
 import { AuthLayout } from './auth-layout';
@@ -15,7 +14,6 @@ import { signIn } from './client';
 import { useEnter } from './use-enter';
 
 export function SignInPage({ returnTo }: { returnTo: string }) {
-  usePreloadedEditor();
   const enterApp = useEnter(returnTo);
   const [busyWith, setBusyWith] = useState('');
   const [error, setError] = useState('');

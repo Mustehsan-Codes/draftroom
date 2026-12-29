@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { expect } from '@playwright/test';
+import { expect, type Request } from '@playwright/test';
 import { SERVERS } from '../playwright.config';
 import { createDocument, openAs, openDocument, pickFrom, saved, text, test } from './support';
 
@@ -117,17 +117,23 @@ test('find, copy, trash, restore and delete a document', async ({ browser }) => 
   await expect(page.getByText('No matches')).toBeVisible();
 });
 
-test('a click opens a document at once: the editor’s code and the text are already there', async ({ browser }) => {
+test('the editor’s code arrives before a document is clicked, and the text when the mouse rests on it', async ({ browser }) => {
   const page = await openAs(browser, 'nadia');
   const title = `Opens at once ${Date.now()}`;
   const id = await createDocument(page, title);
-  await page.goto('/documents', { waitUntil: 'networkidle' });
+  // The editor is by far the largest file of the app. Everything else is under 80 KB.
+  const isEditor = async (request: Request) => request.resourceType() === 'script' && (await request.sizes()).responseBodySize > 120_000;
 
+  const preloaded = page.waitForEvent('requestfinished', { predicate: isEditor });
+  await page.goto('/documents');
+  await preloaded;
+
+  const loadedLate: Promise<boolean>[] = [];
+  page.on('requestfinished', (request) => loadedLate.push(isEditor(request)));
   const fetched = page.waitForRequest((request) => request.url().includes(`/documents/${id}`));
   await page.getByRole('link', { name: title }).hover();
   await fetched;
-  // From here on no code can be loaded any more.
-  await page.route('**/_next/static/**', (route) => route.abort());
   await page.getByRole('link', { name: title }).click();
   await expect(text(page)).toBeVisible();
+  expect(await Promise.all(loadedLate)).not.toContain(true);
 });

@@ -55,7 +55,6 @@ function useLayout(): [Layout, (layout: Layout) => void] {
 type OpenDialog = { kind: 'rename' | 'share' | 'delete' | 'leave'; document: DocumentSummary };
 
 export function Dashboard({ user, view }: { user: PersonWithEmail; view: DocumentView }) {
-  usePreloadedEditor();
   const router = useRouter();
   const refresh = useRefreshDocuments();
   const [layout, setLayout] = useLayout();
@@ -69,6 +68,7 @@ export function Dashboard({ user, view }: { user: PersonWithEmail; view: Documen
   const [creating, setCreating] = useState(false);
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
   const list = useDocuments({ view, search, sort, order, page, pageSize });
+  usePreloadedEditor(list.isSuccess);
   const items = list.data?.items ?? [];
   const matches = useDocuments({ view, search: settled, sort: 'match', order: 'desc', page: 1, pageSize: SUGGESTIONS }, settled !== '');
 

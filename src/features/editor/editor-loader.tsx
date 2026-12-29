@@ -11,15 +11,17 @@ const loadEditor = () => import('./editor-screen').then((module) => module.Edito
 export const EditorLoader = dynamic(loadEditor, { ssr: false, loading: EditorSkeleton });
 
 /**
- * Fetches the editor's code once the current page has settled. It is the largest download of the app, and on a slow
- * connection the first document would otherwise open several seconds after the click.
+ * Fetches the editor's code once the documents are on screen. It is the largest download of the app, and on a slow
+ * connection the first document would otherwise open several seconds after the click. It waits for the list, because
+ * on such a connection the two would slow each other down.
  */
-export function usePreloadedEditor(): void {
+export function usePreloadedEditor(listIsThere: boolean): void {
   useEffect(() => {
+    if (!listIsThere) return;
     const timer = setTimeout(() => {
       // A failure doesn't matter here: opening a document tries again.
       loadEditor().catch(() => undefined);
-    }, 300);
+    }, 200);
     return () => clearTimeout(timer);
-  }, []);
+  }, [listIsThere]);
 }
