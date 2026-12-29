@@ -76,7 +76,7 @@ export function Suggest<T>({
             aria-activedescendant={showing && active !== undefined ? `${listId}-${keyOf(active)}` : undefined}
             onChange={(event) => { onQuery(event.target.value); setMarked(null); setOpen(true); }}
             onClick={() => setOpen(true)} onKeyDown={onKeyDown}
-            className={cn(inputStyle, 'pr-11', Icon && 'pl-10')}
+            className={cn(inputStyle, query && 'pr-11', Icon && 'pl-10')}
           />
           {query && (
             <button
